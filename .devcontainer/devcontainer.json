@@ -17,9 +17,7 @@
     "vscode": {
       "extensions": [
         "dbaeumer.vscode-eslint@3.0.34",
-        "esbenp.prettier-vscode@12.4.0",
-        "GitHub.copilot",
-        "GitHub.copilot-chat"
+        "esbenp.prettier-vscode@12.4.0"
       ],
       "settings": {
         // 通常コード・テスト・公開資料の編集と、頻発するGit状態確認だけを自動許可する。

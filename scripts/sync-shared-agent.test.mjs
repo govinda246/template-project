@@ -107,3 +107,33 @@ test('checks generated instructions without modifying the protected directory', 
   );
   await assert.rejects(verifySharedAgentSync(root), /is stale/);
 });
+
+test('normalizes instruction line endings across platforms', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'shared-agent-test-'));
+  await mkdir(path.join(root, '.github/shared'), { recursive: true });
+  await writeFile(
+    path.join(root, '.github/copilot-instructions.local.md'),
+    'Local\r\n',
+  );
+  await writeFile(
+    path.join(root, '.github/shared/copilot-instructions.md'),
+    'Shared\r\n',
+  );
+
+  await syncSharedAgent(root);
+  const generatedPath = path.join(root, '.github/copilot-instructions.md');
+  const generated = await readFile(generatedPath, 'utf8');
+
+  assert.doesNotMatch(generated, /\r/u);
+  await assert.doesNotReject(verifySharedAgentSync(root));
+
+  await writeFile(
+    generatedPath,
+    `\uFEFF${generated
+      .split('\n')
+      .map((line) => `${line} `)
+      .join('\r\n\r\n')
+      .trimEnd()}\r\n\r\n`,
+  );
+  await assert.doesNotReject(verifySharedAgentSync(root));
+});

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+module_path="${GIT_POLICY_MODULE:-/opt/secure-template/git-policy.mjs}"
+exec node "$module_path" "$@"

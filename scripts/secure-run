@@ -49,8 +49,8 @@ project_root="${SECURE_PROJECT_ROOT:-}"
 if [[ -z "$project_root" ]]; then
   project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 fi
-project_root="$(cd -- "$project_root" && pwd)"
-path_prefix=/usr/local/share/npm-global/bin
+project_root="$(cd -- "$project_root" && pwd -P)"
+path_prefix=/opt/secure-template:/usr/local/share/npm-global/bin
 if [[ -d /usr/local/share/nvm/current/bin ]]; then
   path_prefix="/usr/local/share/nvm/current/bin:$path_prefix"
 fi
@@ -106,6 +106,7 @@ args+=(
   --setenv PATH "$path_prefix:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   --setenv SHELL /bin/bash
   --setenv LANG C.UTF-8
+  --setenv GIT_POLICY_MODULE /opt/secure-template/git-policy.mjs
   # 通常の外向き通信はallowlist付きegress proxyへ向ける。
   --setenv HTTP_PROXY http://egress-proxy:3128
   --setenv HTTPS_PROXY http://egress-proxy:3128
@@ -113,12 +114,50 @@ args+=(
   --setenv NO_PROXY localhost,127.0.0.1
 )
 
-for path in .devcontainer .github .git .vscode scripts; do
+for path in .devcontainer .github .vscode scripts; do
   # Agentがガードレール、CI、信頼script、Git履歴を同じセッション内で変更しないよう再bindする。
   source_path="$project_root/$path"
   if [[ -e "$source_path" ]]; then
     args+=(--ro-bind "$source_path" "$source_path")
   fi
 done
+
+git_dir="$project_root/.git"
+if [[ -L "$git_dir" || ( -e "$git_dir" && ! -d "$git_dir" ) ]]; then
+  echo "secure-run: linked worktrees with a .git file are not supported" >&2
+  exit 73
+fi
+if [[ -d "$git_dir" ]]; then
+  git_dir_real="$(cd -- "$git_dir" && pwd -P)"
+  if [[ "$git_dir_real" != "$git_dir" ]]; then
+    echo "secure-run: .git must resolve inside the project root" >&2
+    exit 73
+  fi
+  if [[ ! -f "$git_dir/config" || -L "$git_dir/config" ]]; then
+    echo "secure-run: .git/config must be a regular file" >&2
+    exit 73
+  fi
+  for path in config.worktree hooks modules; do
+    if [[ -L "$git_dir/$path" ]]; then
+      echo "secure-run: .git/$path must not be a symlink" >&2
+      exit 73
+    fi
+  done
+  for path in commondir gitdir worktrees objects/info/alternates; do
+    if [[ -e "$git_dir/$path" || -L "$git_dir/$path" ]]; then
+      echo "secure-run: Git metadata indirection $path is not supported" >&2
+      exit 73
+    fi
+  done
+  args+=(--bind "$git_dir" "$git_dir")
+  for path in config config.worktree hooks modules; do
+    source_path="$git_dir/$path"
+    if [[ -e "$source_path" ]]; then
+      args+=(--ro-bind "$source_path" "$source_path")
+    else
+      args+=(--tmpfs "$source_path" --remount-ro "$source_path")
+    fi
+  done
+fi
 
 exec bwrap "${network_args[@]}" "${args[@]}" -- "$@"

@@ -17,7 +17,12 @@ if [[ ! -d "$project_root" ]]; then
   exit 66
 fi
 project_root="$(cd -- "$project_root" && pwd -P)"
-path_prefix=/usr/local/bin
+runner_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+path_prefix=/secure-template:/usr/local/bin
+if [[ ! -f "$runner_root/git-policy" || ! -f "$runner_root/git-policy.mjs" ]]; then
+  echo "local-secure-run: trusted Git policy files are missing from $runner_root" >&2
+  exit 69
+fi
 
 network_args=(--unshare-net)
 if [[ ${1:-} == "--offline" ]]; then
@@ -57,6 +62,12 @@ fi
 home_dir="${TMPDIR:-/tmp}/local-secure-home-${UID}"
 cache_dir="$home_dir/.cache"
 mkdir -p "$home_dir" "$cache_dir"
+policy_dir="$home_dir/policy"
+mkdir -p "$policy_dir"
+cp "$runner_root/git-policy" "$policy_dir/git"
+cp "$runner_root/git-policy.mjs" "$policy_dir/git-policy.mjs"
+chmod 0755 "$policy_dir/git"
+chmod 0644 "$policy_dir/git-policy.mjs"
 
 readonly_dirs=(
   /bin
@@ -101,14 +112,56 @@ args+=(
   --setenv PATH "$path_prefix:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
   --setenv SHELL /bin/bash
   --setenv LANG C.UTF-8
+  --setenv GIT_POLICY_MODULE /secure-template/git-policy.mjs
   --setenv NO_PROXY localhost,127.0.0.1
+  --dir /secure-template
+  --ro-bind "$policy_dir/git" /secure-template/git
+  --ro-bind "$policy_dir/git-policy.mjs" /secure-template/git-policy.mjs
 )
 
-for path in .devcontainer .github .git .vscode scripts; do
+for path in .devcontainer .github .vscode scripts; do
   source_path="$project_root/$path"
   if [[ -e "$source_path" ]]; then
     args+=(--ro-bind "$source_path" "/workspace/$path")
   fi
 done
+
+git_dir="$project_root/.git"
+if [[ -L "$git_dir" || ( -e "$git_dir" && ! -d "$git_dir" ) ]]; then
+  echo "local-secure-run: linked worktrees with a .git file are not supported" >&2
+  exit 73
+fi
+if [[ -d "$git_dir" ]]; then
+  git_dir_real="$(cd -- "$git_dir" && pwd -P)"
+  if [[ "$git_dir_real" != "$git_dir" ]]; then
+    echo "local-secure-run: .git must resolve inside the project root" >&2
+    exit 73
+  fi
+  if [[ ! -f "$git_dir/config" || -L "$git_dir/config" ]]; then
+    echo "local-secure-run: .git/config must be a regular file" >&2
+    exit 73
+  fi
+  for path in config.worktree hooks modules; do
+    if [[ -L "$git_dir/$path" ]]; then
+      echo "local-secure-run: .git/$path must not be a symlink" >&2
+      exit 73
+    fi
+  done
+  for path in commondir gitdir worktrees objects/info/alternates; do
+    if [[ -e "$git_dir/$path" || -L "$git_dir/$path" ]]; then
+      echo "local-secure-run: Git metadata indirection $path is not supported" >&2
+      exit 73
+    fi
+  done
+  args+=(--bind "$git_dir" /workspace/.git)
+  for path in config config.worktree hooks modules; do
+    source_path="$git_dir/$path"
+    if [[ -e "$source_path" ]]; then
+      args+=(--ro-bind "$source_path" "/workspace/.git/$path")
+    else
+      args+=(--tmpfs "/workspace/.git/$path" --remount-ro "/workspace/.git/$path")
+    fi
+  done
+fi
 
 exec bwrap "${network_args[@]}" "${args[@]}" -- "$@"

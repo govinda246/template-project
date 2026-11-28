@@ -361,7 +361,7 @@
               <li>許可リスト外の外部通信を拒否</li>
               <li>Docker socketを非公開。起動時capabilityはentrypoint後に全て除去</li>
               <li>GitHub・クラウドの資格情報を渡さない</li>
-              <li><code>.git</code>や信頼スクリプトを読み取り専用にする</li>
+              <li>Git設定・hook・submodule metadataと信頼スクリプトを読み取り専用にする</li>
               <li>端末・編集を手動承認で実行</li>
             </ul>
           </article>
@@ -369,7 +369,7 @@
             <span class="tag orange">残る注意点</span>
             <ul class="points">
               <li>許可したnpm/GitHubの内容自体は安全とは保証されない</li>
-              <li>書き込み可能なゲームファイルは破壊・改ざんされ得る</li>
+              <li>書き込み可能なゲームファイルとGit履歴は破壊・改ざんされ得る</li>
               <li>資源消費やカーネル脆弱性を完全には防げない</li>
               <li>Publicリポジトリへ秘密をコミットすると公開され得る</li>
             </ul>

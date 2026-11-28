@@ -64,13 +64,20 @@ COPY --chown=root:root --chmod=0755 \
     scripts/secure-run \
     scripts/secure-shell \
     /opt/secure-template/
+COPY --chown=root:root --chmod=0755 \
+    scripts/git-policy \
+    /opt/secure-template/git
+COPY --chown=root:root --chmod=0644 \
+    scripts/git-policy.mjs \
+    /opt/secure-template/
 
 RUN chown -R root:root /opt/secure-template \
     && chmod 0755 /opt/secure-template \
     && chmod 0644 \
         /opt/secure-template/dns-filter.mjs \
         /opt/secure-template/egress-proxy.mjs \
-        /opt/secure-template/egress-allowlist.txt
+        /opt/secure-template/egress-allowlist.txt \
+        /opt/secure-template/git-policy.mjs
 
 # 直接接続ではなく、sandbox内のallowlist付きproxyを経由させる既定値。
 ENV HTTP_PROXY=http://egress-proxy:3128

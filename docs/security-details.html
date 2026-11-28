@@ -930,11 +930,18 @@
         <div class="grid" style="margin-top: 1rem">
           <article class="card">
             <h3>書き込みできる場所</h3>
-            <p>主にゲームのソースコード。<code>src</code> などの通常作業フォルダーです。</p>
+            <p>
+              <code>src</code>などの通常作業フォルダーに加え、ローカルcommitへ必要な
+              <code>.git</code>のindex、object、ref、HEADです。
+            </p>
           </article>
           <article class="card">
             <h3>読み取り専用の場所</h3>
-            <p><code>.git</code>、<code>.devcontainer</code>、<code>.github</code>、<code>.vscode</code>、<code>scripts</code>。</p>
+            <p>
+              <code>.git/config</code>、<code>config.worktree</code>、<code>hooks</code>、
+              <code>modules</code>と、<code>.devcontainer</code>、<code>.github</code>、
+              <code>.vscode</code>、<code>scripts</code>。
+            </p>
           </article>
           <article class="card">
             <h3>使えない危険な操作</h3>
@@ -1009,8 +1016,9 @@
                 <td>必要なときだけホスト側で認証し、短命なトークンを使います。</td>
               </tr>
               <tr>
-                <td><code>.git</code>、設定、scriptsを安全シェルから書き換え</td>
+                <td>Git設定・hook・submodule metadata、ガードレール、scriptsを書き換え</td>
                 <td>
+                  ローカルcommit用のindex、object、ref、HEADだけを書き込み可能にし、
                   エージェントが自身の制限、CI、信頼スクリプトを同じ実行中に書き換える経路を防ぎます。
                 </td>
                 <td><span class="verdict keep">主要防御</span></td>
@@ -1153,7 +1161,8 @@
                 <td>Agentに設定ファイルを編集させる</td>
                 <td>
                   変更対象を<code>.vscode</code>など1種類に限定し、
-                  <code>.git</code>・信頼スクリプト・セキュリティ設定は読み取り専用のままにする。
+                  Git設定・hook・submodule metadata、信頼スクリプト、
+                  セキュリティ設定は読み取り専用のままにする。
                 </td>
                 <td>開発ツール設定の更新が楽になる</td>
                 <td>セキュリティガードレールやCIを実行主体が直接弱められる。</td>
@@ -1267,9 +1276,10 @@
               <tr>
                 <td>プロジェクト領域内のファイル破壊・改ざん</td>
                 <td>
-                  ゲーム開発のため、<code>src</code>など多くのプロジェクトファイルには書き込み権限があります。
+                  ゲーム開発のため<code>src</code>など多くのファイルが書き込み可能で、
+                  ローカルcommitのためindex、object、ref、HEADも書き込み可能です。
                 </td>
-                <td><code>.git</code>や設定ファイルの一部は読み取り専用にできる</td>
+                <td>Git設定・hook・submodule metadataとガードレールは読み取り専用にできる</td>
                 <td>Git差分、バックアップ、遠隔コピー、重要ファイルの権限分離、未コミット作業の回収手順</td>
               </tr>
               <tr>

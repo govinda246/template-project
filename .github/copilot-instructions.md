@@ -28,8 +28,10 @@
 ## Git操作
 
 - `git commit` と `git push` は実行しない。
+- Dev Containerが人間の端末でローカルcommitを作成できる構成になっていても、Agentにはcommit権限を与えない。
 - コミットやプッシュの依頼時は、必要なコマンドをコードブロックで提示する。
 - コミットとプッシュの両方が求められた場合は、実行順に両方のコマンドを提示する。
+
 
 ## Shared Agent instructions
 

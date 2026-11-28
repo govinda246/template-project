@@ -98,7 +98,8 @@ Composeの`json-file`ログはコンテナごとに10 MBではなく、egress pr
 
 - PID/IPC/UTS/user namespace分離
 - `/usr`、`/etc`、`/opt`などの必要なシステム領域を読み取り専用でbind
-- プロジェクトは原則として書き込み可能。ただし`.git`、`.devcontainer`、`.github`、`.vscode`、`scripts`は読み取り専用
+- プロジェクトは原則として書き込み可能。ただし`.devcontainer`、`.github`、`.vscode`、`scripts`は読み取り専用
+- `.git`はローカルのstageとcommitに必要なindex、object、ref、HEADの更新を許可する一方、`config`、`config.worktree`、`hooks`、`modules`を個別に読み取り専用で上書きする
 - `$HOME`を空のtmpfsへ置換
 - ホスト資格情報やDocker socketをマウントしない
 - `copilot`、`gh copilot`、`npx`/`npm exec`によるGitHub Copilot CLI起動、`docker`、`sudo`、`mount`、`nsenter`などの実行を拒否
@@ -115,7 +116,7 @@ Composeの`json-file`ログはコンテナごとに10 MBではなく、egress pr
 
 セキュアシェルは`--interactive`を使い、制御端末とジョブ制御を保持します。通常の単発実行では新しいセッションを作成して分離します。
 
-信頼される`secure-run`と`secure-shell`はイメージ生成時にroot所有で`/opt/secure-template`へ配置されます。VS CodeとCopilotはワークスペース内の同名ファイルを実行しません。コマンド名ブラックリストは利便性のための層であり、Docker socket非公開、capability除去、ファイル権限、ネットワーク分離が主たる防御です。
+信頼される`secure-run`と`secure-shell`はイメージ生成時にroot所有で`/opt/secure-template`へ配置されます。VS CodeとCopilotはワークスペース内の同名ファイルを実行しません。PATH上の`git`も同じ信頼領域のラッパーを使い、通常入口でのstatus/diff/log/show、限定したbranch、add、commitだけを許可します。commitはhookを無効化し、sandbox用のauthor/committer名を固定します。interactive shellから絶対パスの`/usr/bin/git`を直接使う方法は残るため、このラッパーは誤操作防止です。pushの実質的な防御は資格情報を渡さないこと、internal network、egress allowlistにあります。
 
 実行可能ファイルの信頼境界は次のとおりです。`secure-run`とOS・Dev Container由来のシステムパスだけをコマンド検索対象にし、workspaceやサブモジュール配下の実行ファイルは絶対パスでもレビューなしに信頼しません。`/opt/secure-template`のランナーは再ビルド時にroot所有で再配置されるため、workspace内スクリプトを変更しただけでは実効設定は変わりません。
 
@@ -156,7 +157,8 @@ Gitの自動許可対象外では、信頼済みの絶対実行パス、完全�
 | 許可リスト外の通信、平文HTTP、443以外の外向き接続 | ソースコードや資格情報の意図しない送信、悪意ある成果物の取得を減らす | 主要防御 |
 | Docker、sudo、mount、nsenterなどの管理操作 | Docker socketと権限を渡さず、ホストやコンテナ隔離の変更を防ぐ | 主要防御 |
 | SSHとコンテナ外の資格情報利用 | 未許可ポート、秘密鍵、GitHub/クラウド認証を新たな外部操作経路にしない | 主要防御 |
-| `.git`、`.devcontainer`、`.github`、`.vscode`、`scripts`への書き込み | エージェントがガードレール、CI、信頼スクリプトを実行中に変更しない | 主要防御 |
+| `.devcontainer`、`.github`、`.vscode`、`scripts`への書き込み | エージェントがガードレール、CI、信頼スクリプトを実行中に変更しない | 主要防御 |
+| `.git/config`、`config.worktree`、`hooks`、`modules`への書き込み | commitに必要な履歴状態を残しつつ、設定・既存hook・submodule metadataの変更を防ぐ | 主要防御 |
 | Copilot CLIの直接起動、端末・編集の自動承認 | 入れ子実行とレビュー前の自動操作を減らす | 補助防御。資格情報・ネットワーク・ファイル権限が主要防御 |
 
 コマンド名ブラックリストは回避可能なため、セキュリティ境界ではありません。また、`github.com`やnpm registryを許可することは、そこから取得するコードの安全性を保証しません。lockfile、依存関係の差分、npm lifecycle scriptを別途確認してください。詳細は初心者向けガイドの「制限と理由」を参照してください。
@@ -362,13 +364,13 @@ VS Codeをコンテナから開いていないWindowsでも、最低限のロー
 - WSL内のNode.js `26.x`
 - WSL内のnpm `11.x`
 
-`node`や`npm`がWSL内にない場合、タスクは通常のPowerShellへフォールバックせず停止します。初回に、レビュー済みのランナーをワークスペース外のユーザー領域へ固定します。VS Codeはワークスペース内で変更可能なランナーを直接実行しません。次のコピー後に`$env:LOCALAPPDATA\SecureTemplate`内の3ファイルを確認してください。Git更新後は差分をレビューして、このコピーを手動で更新します。
+`node`や`npm`がWSL内にない場合、タスクは通常のPowerShellへフォールバックせず停止します。初回に、レビュー済みのランナーをワークスペース外のユーザー領域へ固定します。VS Codeはワークスペース内で変更可能なランナーを直接実行しません。次のコピー後に`$env:LOCALAPPDATA\SecureTemplate`内の5ファイルを確認してください。Git更新後は差分をレビューして、このコピーを手動で更新します。
 
 ```powershell
 $trusted = Join-Path $env:LOCALAPPDATA "SecureTemplate"
 New-Item -ItemType Directory -Force $trusted | Out-Null
-Get-Content scripts\local-secure-run.ps1, scripts\local-secure-run.sh, scripts\local-secure-shell.ps1
-Copy-Item scripts\local-secure-run.ps1, scripts\local-secure-run.sh, scripts\local-secure-shell.ps1 $trusted
+Get-Content scripts\local-secure-run.ps1, scripts\local-secure-run.sh, scripts\local-secure-shell.ps1, scripts\git-policy, scripts\git-policy.mjs
+Copy-Item scripts\local-secure-run.ps1, scripts\local-secure-run.sh, scripts\local-secure-shell.ps1, scripts\git-policy, scripts\git-policy.mjs $trusted
 ```
 
 初回導入後は次でローカル確認できます。タスクも同じ固定ランナーを使用します。
