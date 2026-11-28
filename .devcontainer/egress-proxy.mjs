@@ -99,6 +99,12 @@ export function createEgressProxy(allowedHosts, logger = console) {
 
     upstream.on('error', (error) => {
       clearTimeout(connectTimeout);
+      if (
+        clientSocket.destroyed ||
+        error.code === 'ECONNRESET'
+      ) {
+        return;
+      }
       logger.error(
         `egress-proxy: 502 upstream failure for ${target.hostname}:${target.port}: ${error.message}`,
       );

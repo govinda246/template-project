@@ -11,6 +11,10 @@ main.vscode-cdn.net
 github.gallerycdn.vsassets.io
 dbaeumer.gallerycdn.vsassets.io
 esbenp.gallerycdn.vsassets.io
+dbaeumer.gallery.vsassets.io
+esbenp.gallery.vsassets.io
+ms-ceintl.gallerycdn.vsassets.io
+ms-ceintl.gallery.vsassets.io
 api.individual.githubcopilot.com
 api.githubcopilot.com
 copilot-proxy.githubusercontent.com

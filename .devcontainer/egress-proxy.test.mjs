@@ -106,6 +106,36 @@ test('logs denied CONNECT destinations', async () => {
   }
 });
 
+test('does not throw when a CONNECT client resets', async () => {
+  const errors = [];
+  const proxy = createEgressProxy(new Set(['github.com']), {
+    warn() {},
+    error(message) {
+      errors.push(message);
+    },
+  });
+  proxy.listen(0, '127.0.0.1');
+  await once(proxy, 'listening');
+
+  try {
+    const proxyAddress = proxy.address();
+    assert.ok(proxyAddress && typeof proxyAddress === 'object');
+
+    const client = connect(proxyAddress.port, '127.0.0.1');
+    client.on('error', () => {});
+    client.write(
+      'CONNECT github.com:443 HTTP/1.1\r\nHost: github.com\r\n\r\n',
+    );
+    client.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    assert.equal(proxy.listening, true);
+  } finally {
+    proxy.close();
+    await once(proxy, 'close');
+  }
+});
+
 test('forwards frontend requests to the selected internal host', async () => {
   const upstream = createHttpServer((request, response) => {
     response.writeHead(200, { 'content-type': 'text/plain' });
