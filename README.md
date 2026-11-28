@@ -134,6 +134,13 @@ Agentによるテスト実行は、VS Codeの`secure: test`タスクを毎回手
 
 自動承認できるのは、本当に副作用を持たない読み取り・状態確認に限ります。現在のDev ContainerとWindowsローカルworkspaceでは、`git --no-pager status --short`と、`--no-ext-diff --no-textconv`を付けた`git --no-pager diff`（内容確認、`--check`付き書式確認）だけを完全一致で自動許可します。その他の`ls`、`cat`、ハッシュ確認もコマンド名だけでは許可せず、内蔵の読み取りツールまたは手動承認を使います。
 
+自動承認設定は、コマンドの実行可否まで保証するものではありません。Copilotの外側sandboxが内側のBubblewrap用namespace作成を拒否した場合、AgentはVS Codeタスク、一時タスク、workspace由来script、sandbox外実行へ迂回しません。その場合は差分確認を中断し、人が安全な端末で次のコマンドを実行して出力または要点を共有します。
+
+```sh
+git --no-pager status --short
+git --no-pager diff --no-ext-diff --no-textconv
+```
+
 Gitの自動許可対象外では、信頼済みの絶対実行パス、完全一致の引数、同じsandbox境界を使用し、shell、alias、pager、credential helper、workspace由来コード、npm lifecycle script、外部通信を経由しない場合に限って、将来も個別に追加を検討します。
 
 承認要求では、次を短く確認できる粒度で示します。

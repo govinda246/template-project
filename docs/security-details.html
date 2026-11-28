@@ -1146,11 +1146,15 @@
                   外部通信を経由しないことまで確認し、コマンド名だけで安全と判断しない。
                   テスト、build、ワイルドカード、任意シェル実行は手動承認を維持する。
                   現行設定では <code>git --no-pager status --short</code> と
-                  external diff・textconvを無効にした差分の書式確認だけを自動許可する。
+                  external diff・textconvを無効にした差分の内容確認と書式確認だけを自動許可する。
                 </td>
                 <td>確認回数を減らし、読み取り専用の状態確認を速くできる</td>
                 <td>
                   自動承認範囲が広すぎると、見せかけた同名操作やコマンド連結を通す可能性。
+                  自動承認は実行経路の保証ではないため、外側sandboxがnamespaceを拒否した場合は
+                  VS Codeタスク、workspace script、sandbox外実行へ迂回せず、人が
+                  <code>git --no-pager diff --no-ext-diff --no-textconv</code> を実行して
+                  結果を共有する。
                   テストやbuildもAgentが変更したworkspaceコードを実行するため手動承認とする。
                   変更、削除、権限変更、資格情報利用、外部送信は個別に承認する。
                   allowlistの追加・削除は設定検証テストでも差分不一致として検出する。
