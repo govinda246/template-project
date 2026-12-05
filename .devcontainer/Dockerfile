@@ -44,10 +44,7 @@ RUN apt-get update \
         /usr/local/lib/node_modules/npm/node_modules/tar \
         /usr/local/lib/node_modules/npm/node_modules/undici \
     && cp -a \
-        /tmp/npm-security-patches/node_modules/brace-expansion \
-        /tmp/npm-security-patches/node_modules/cross-spawn \
-        /tmp/npm-security-patches/node_modules/tar \
-        /tmp/npm-security-patches/node_modules/undici \
+        /tmp/npm-security-patches/node_modules/. \
         /usr/local/lib/node_modules/npm/node_modules/ \
     && rm -rf /tmp/npm-security-patches \
     && npm --version \

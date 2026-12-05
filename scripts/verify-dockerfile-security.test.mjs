@@ -32,3 +32,10 @@ for (const [name, version] of [
     );
   });
 }
+
+test('Dev Container installs the complete patched dependency tree', () => {
+  assert.match(
+    dockerfile,
+    /\/tmp\/npm-security-patches\/node_modules\/\.\\\s*\n\s*\/usr\/local\/lib\/node_modules\/npm\/node_modules\//u,
+  );
+});
