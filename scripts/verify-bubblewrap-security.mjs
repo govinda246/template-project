@@ -70,14 +70,25 @@ assert.ok(
   cloneRules.some(
     (rule) =>
       rule.action === 'SCMP_ACT_ALLOW' &&
-      Array.isArray(rule.args) &&
-      rule.args.some(
-        (argument) =>
-          argument.op === 'SCMP_CMP_MASKED_EQ' &&
-          argument.value === 268435456 &&
-          argument.valueTwo === 268435456,
+      (
+        (
+          Array.isArray(rule.args) &&
+          rule.args.some(
+            (argument) =>
+              argument.op === 'SCMP_CMP_MASKED_EQ' &&
+              argument.value === 2114060288 &&
+              (argument.valueTwo ?? 0) === 0,
+          )
+        ) ||
+        (
+          rule.excludes?.caps?.includes('CAP_SYS_ADMIN') &&
+          rule.names.every((name) =>
+            ['clone', 'unshare', 'setns'].includes(name),
+          )
+        )
       ),
   ),
+  'Namespace syscall allowances must either reject namespace flags or exclude CAP_SYS_ADMIN.',
 );
 
 const unshareRules = profile.syscalls.filter(
