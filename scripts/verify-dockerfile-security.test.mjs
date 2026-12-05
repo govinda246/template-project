@@ -36,7 +36,7 @@ for (const [name, version] of [
 test('Dev Container installs the complete patched dependency tree', () => {
   assert.match(
     dockerfile,
-    /\/tmp\/npm-security-patches\/node_modules\/\.\\\s*\n\s*"\$npm_root\/node_modules\/"/u,
+    /\/tmp\/npm-security-patches\/node_modules\/\.\s+\\\s*\n\s*"\$npm_root\/node_modules\/"\s*\\/u,
   );
   assert.match(
     dockerfile,
