@@ -53,6 +53,8 @@ jobs:
             sudo ln -s "$(command -v node)" /usr/local/bin/node
           fi
       - name: Verify host Bubblewrap runtime controls
+        env:
+          SECURE_PROJECT_ROOT: ${{ github.workspace }}
         run: bash scripts/verify-security.sh
       - name: Scan repository for misconfiguration and secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
