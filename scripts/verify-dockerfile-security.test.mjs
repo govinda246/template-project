@@ -38,4 +38,8 @@ test('Dev Container installs the complete patched dependency tree', () => {
     dockerfile,
     /\/tmp\/npm-security-patches\/node_modules\/\.\\\s*\n\s*\/usr\/local\/lib\/node_modules\/npm\/node_modules\//u,
   );
+  assert.match(
+    dockerfile,
+    /find \/usr\/local\/lib\/node_modules\/npm\/node_modules[\s\S]*-mindepth 2[\s\S]*-name cross-spawn -o -name tar/u,
+  );
 });

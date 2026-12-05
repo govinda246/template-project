@@ -46,6 +46,12 @@ RUN apt-get update \
     && cp -a \
         /tmp/npm-security-patches/node_modules/. \
         /usr/local/lib/node_modules/npm/node_modules/ \
+    && find /usr/local/lib/node_modules/npm/node_modules \
+        -mindepth 2 \
+        -type d \
+        \( -name cross-spawn -o -name tar \) \
+        -prune \
+        -exec rm -rf {} + \
     && rm -rf /tmp/npm-security-patches \
     && npm --version \
     && node -e "require('/usr/local/lib/node_modules/npm/node_modules/cross-spawn'); require('/usr/local/lib/node_modules/npm/node_modules/tar')" \
