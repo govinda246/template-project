@@ -57,6 +57,16 @@ export async function loadSharedAgentPolicy(root) {
       '.github/shared-agent-policy.json must contain the approved path, URL, and commit.',
     );
   }
+  if (canonicalUrl(policy.url) !== canonicalUrl(APPROVED_URL)) {
+    throw new Error(
+      `${policyPath} URL must match the independently fixed verifier anchor ${APPROVED_URL}.`,
+    );
+  }
+  if (policy.commit !== APPROVED_COMMIT) {
+    throw new Error(
+      `${policyPath} commit must match the independently fixed verifier anchor ${APPROVED_COMMIT}.`,
+    );
+  }
   return policy;
 }
 

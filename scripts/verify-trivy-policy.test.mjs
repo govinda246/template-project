@@ -7,6 +7,15 @@ const workflow = await readFile(
   'utf8',
 );
 
+test('shared Agent synchronization is validation-only in CI', () => {
+  const synchronization = step('Synchronize shared Agent files');
+  assert.match(synchronization, /sync-shared-agent\.mjs --check/);
+  assert.doesNotMatch(
+    synchronization,
+    /sync-shared-agent\.mjs\s*(?:\n|$)/,
+  );
+});
+
 function step(name) {
   const start = workflow.indexOf(`      - name: ${name}\n`);
   assert.notEqual(start, -1, `missing workflow step: ${name}`);

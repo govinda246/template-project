@@ -319,6 +319,11 @@ git commit -m "Initialize project"
 instructionsの同期まで一度で完了し、承認URL・commitを
 `.github/shared-agent-policy.json`へ保存します。
 
+CIで利用する承認anchorは、ポリシーファイルだけでは自己承認できないよう
+`scripts/verify-shared-agent.mjs`の固定定数にも保持します。別の共有Agentへ
+切り替える場合は、URL・commit・harness契約を同じレビューで更新し、
+CIの全検証を再実行してください。
+
 共有Agentリポジトリは次の契約を持つ必要があります。
 
 ```text

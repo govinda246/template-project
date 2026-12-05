@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  loadSharedAgentPolicy,
   verifyCheckedOutContract,
   verifyPreCheckout,
 } from './verify-shared-agent.mjs';
@@ -154,6 +155,20 @@ test('rejects a changed shared Agent URL or gitlink', async () => {
     }),
     /must be pinned/,
   );
+});
+
+test('rejects a self-authorizing shared Agent policy file', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'shared-agent-anchor-'));
+  await mkdir(path.join(root, '.github'), { recursive: true });
+  await writeFile(
+    path.join(root, '.github/shared-agent-policy.json'),
+    JSON.stringify({
+      path: '.github/shared',
+      url: 'https://github.com/attacker/shared-agent.git',
+      commit: 'a'.repeat(40),
+    }),
+  );
+  await assert.rejects(loadSharedAgentPolicy(root), /fixed verifier anchor/);
 });
 
 test('rejects forbidden instructions in checked-out shared Agent content', async () => {
