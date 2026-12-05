@@ -27,7 +27,7 @@ for (const [name, version] of [
     assert.match(
       dockerfile,
       new RegExp(
-        `/usr/local/lib/node_modules/npm/node_modules/${name}`,
+        `npm_root|/usr/local/lib/node_modules/npm/node_modules/${name}`,
       ),
     );
   });
@@ -36,10 +36,13 @@ for (const [name, version] of [
 test('Dev Container installs the complete patched dependency tree', () => {
   assert.match(
     dockerfile,
-    /\/tmp\/npm-security-patches\/node_modules\/\.\\\s*\n\s*\/usr\/local\/lib\/node_modules\/npm\/node_modules\//u,
+    /\/tmp\/npm-security-patches\/node_modules\/\.\\\s*\n\s*"\$npm_root\/node_modules\/"/u,
   );
   assert.match(
     dockerfile,
-    /find \/usr\/local\/lib\/node_modules\/npm\/node_modules[\s\S]*-name cross-spawn[\s\S]*-name tar/u,
+    /find "\$npm_root\/node_modules"[\s\S]*-name cross-spawn[\s\S]*-name tar/u,
   );
+  assert.match(dockerfile, /npm root -g/);
+  assert.match(dockerfile, /version": "7\.0\.6"/);
+  assert.match(dockerfile, /version": "7\.5\.23"/);
 });

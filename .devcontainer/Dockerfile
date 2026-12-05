@@ -38,27 +38,38 @@ RUN apt-get update \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/cross-spawn/package.json').version")" = "7.1.0" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/tar/package.json').version")" = "8.0.2" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/undici/package.json').version")" = "6.29.1" \
+    && npm_root="$(npm root -g)/npm" \
     && rm -rf \
-        /usr/local/lib/node_modules/npm/node_modules/brace-expansion \
-        /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
-        /usr/local/lib/node_modules/npm/node_modules/tar \
-        /usr/local/lib/node_modules/npm/node_modules/undici \
+        "$npm_root/node_modules/brace-expansion" \
+        "$npm_root/node_modules/cross-spawn" \
+        "$npm_root/node_modules/tar" \
+        "$npm_root/node_modules/undici" \
     && cp -a \
         /tmp/npm-security-patches/node_modules/. \
-        /usr/local/lib/node_modules/npm/node_modules/ \
-    && find /usr/local/lib/node_modules/npm/node_modules \
+        "$npm_root/node_modules/" \
+    && find "$npm_root/node_modules" \
         -mindepth 2 \
         -type d \
         -name cross-spawn \
         -exec cp -a /tmp/npm-security-patches/node_modules/cross-spawn/. {} \; \
-    && find /usr/local/lib/node_modules/npm/node_modules \
+    && find "$npm_root/node_modules" \
         -mindepth 2 \
         -type d \
         -name tar \
         -exec cp -a /tmp/npm-security-patches/node_modules/tar/. {} \; \
+    && ! find "$npm_root/node_modules" \
+        -type f \
+        -path '*/cross-spawn/package.json' \
+        -exec grep -l '"version": "7.0.6"' {} + \
+        | grep -q . \
+    && ! find "$npm_root/node_modules" \
+        -type f \
+        -path '*/tar/package.json' \
+        -exec grep -l '"version": "7.5.23"' {} + \
+        | grep -q . \
     && rm -rf /tmp/npm-security-patches \
     && npm --version \
-    && node -e "require('/usr/local/lib/node_modules/npm/node_modules/cross-spawn'); require('/usr/local/lib/node_modules/npm/node_modules/tar')" \
+    && node -e "require('$npm_root/node_modules/cross-spawn'); require('$npm_root/node_modules/tar')" \
     && git config --system --replace-all safe.directory /workspaces/template-project \
     && git config --system core.filemode false \
     && mkdir -p \
