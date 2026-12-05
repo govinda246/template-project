@@ -6,7 +6,10 @@ secure_run="/opt/secure-template/secure-run"
 real_git=/usr/bin/git
 
 expect_success() {
-  "$@" >/dev/null
+  if ! "$@" >/dev/null; then
+    echo "expected success: $*" >&2
+    return 1
+  fi
 }
 
 expect_failure() {
