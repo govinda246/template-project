@@ -9,7 +9,6 @@ import {
   setupSharedAgent,
   validateRepositoryUrl,
 } from './setup-shared-agent.mjs';
-import { loadSharedAgentPolicy } from './verify-shared-agent.mjs';
 
 function git(root, args) {
   const result = spawnSync('/usr/bin/git', args, {
@@ -113,7 +112,13 @@ test('is idempotent across .git URL spelling', async () => {
     await readFile(path.join(root, '.github/copilot-instructions.md'), 'utf8'),
     /Local[\s\S]*Shared/,
   );
-  assert.deepEqual(await loadSharedAgentPolicy(root), {
+  const policy = JSON.parse(
+    await readFile(
+      path.join(root, '.github/shared-agent-policy.json'),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(policy, {
     path: '.github/shared',
     url: publicUrl,
     commit: first.commit,
