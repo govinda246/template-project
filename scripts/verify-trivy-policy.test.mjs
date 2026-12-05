@@ -29,7 +29,7 @@ test('all Trivy action calls pin the reviewed CLI release', () => {
   for (const block of trivyBlocks) {
     assert.match(
       block,
-      /\n          version: 0\.77\.0(?:\n|$)/,
+      /\n          version: v0\.77\.0(?:\n|$)/,
       'Trivy action call must explicitly pin the reviewed version',
     );
   }
