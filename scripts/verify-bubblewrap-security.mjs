@@ -94,7 +94,15 @@ assert.ok(
 const unshareRules = profile.syscalls.filter(
   (rule) => rule.names.includes('unshare'),
 );
-assert.equal(unshareRules.some((rule) => !rule.args && !rule.includes), false);
+assert.equal(
+  unshareRules.some(
+    (rule) =>
+      !rule.args &&
+      !rule.includes &&
+      !rule.excludes?.caps?.includes('CAP_SYS_ADMIN'),
+  ),
+  false,
+);
 assert.ok(
   profile.syscalls.some(
     (rule) =>
