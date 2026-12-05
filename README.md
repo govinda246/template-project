@@ -441,7 +441,7 @@ node scripts/verify-compose-security.mjs
 node scripts/verify-dns-security.mjs
 ```
 
-`verify-compose-security.mjs`はDocker Composeの解決後設定を、`verify-dns-security.mjs`はCompose統合環境でDNS封じ込めを検査します。Dev Container内にDocker socketを公開していないため、これらはホストまたはCIで実行します。`verify-security.sh`はコンテナ内のBubblewrap実効挙動を検査するため、Dev Container内でのみ実行してください。
+`verify-compose-security.mjs`はDocker Composeの解決後設定を、`verify-dns-security.mjs`はCompose統合環境でDNS封じ込めを検査します。Dev Container内にDocker socketを公開していないため、これらはホストまたはCIで実行します。`verify-security.sh`は同じsecure runnerをUbuntuホスト上でブロッキング検証し、Dev Container内でも同じコマンドを手動再確認できます。CIではDocker内のnested Bubblewrapではなく、Docker外のGitHub-hosted Ubuntu VM上で実行します。
 
 ## バージョン固定
 

@@ -84,6 +84,8 @@ expect_success fixture_run test -w "$git_fixture/.git/objects"
 parent_uts="$(stat -Lc %i /proc/self/ns/uts)"
 parent_mnt="$(stat -Lc %i /proc/self/ns/mnt)"
 parent_ipc="$(stat -Lc %i /proc/self/ns/ipc)"
+parent_uid="$(id -u)"
+parent_gid="$(id -g)"
 expect_success "$secure_run" --offline sh -c \
   "test \"\$(stat -Lc %i /proc/self/ns/uts)\" != '$parent_uts'"
 expect_success "$secure_run" --offline sh -c \
@@ -91,7 +93,7 @@ expect_success "$secure_run" --offline sh -c \
 expect_success "$secure_run" --offline sh -c \
   "test \"\$(stat -Lc %i /proc/self/ns/ipc)\" != '$parent_ipc'"
 expect_success "$secure_run" --offline sh -c \
-  'test "$(id -u)" = 1000 && test "$(id -g)" = 1000'
+  "test \"\$(id -u)\" = '$parent_uid' && test \"\$(id -g)\" = '$parent_gid'"
 expect_success "$secure_run" --offline sh -c \
   "test \"\$(awk '/^CapEff:/ { print \$2 }' /proc/self/status)\" = 0000000000000000"
 expect_success "$secure_run" --offline sh -c \

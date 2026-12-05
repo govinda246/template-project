@@ -41,6 +41,19 @@ jobs:
       - name: Audit all dependencies
         # Vite/Vitest等の開発時実行コードもHigh以上を許可しない。
         run: npm audit --audit-level=high
+      - name: Prepare host Bubblewrap runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends bubblewrap
+          sudo install -d -m 0755 /opt/secure-template
+          sudo install -m 0755 scripts/secure-run scripts/git-policy /opt/secure-template/
+          sudo install -m 0755 scripts/secure-shell /opt/secure-template/
+          sudo install -m 0644 scripts/git-policy.mjs /opt/secure-template/
+          if [[ ! -x /usr/local/bin/node ]]; then
+            sudo ln -s "$(command -v node)" /usr/local/bin/node
+          fi
+      - name: Verify host Bubblewrap runtime controls
+        run: bash scripts/verify-security.sh
       - name: Scan repository for misconfiguration and secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -83,21 +96,6 @@ jobs:
             'const fs=require("fs"),cp=require("child_process"); const out=cp.execFileSync("find",["/usr/local","-type","f"],{encoding:"utf8"}).trim().split("\n"); const stale=out.filter(p=>(p.endsWith("/cross-spawn/package.json")&&JSON.parse(fs.readFileSync(p)).version==="7.0.6")||(p.endsWith("/tar/package.json")&&JSON.parse(fs.readFileSync(p)).version==="7.5.23")); if(stale.length){console.error(stale.join("\n"));process.exit(1)}'
       - name: Start isolated guardrail stack
         run: docker compose -f .devcontainer/docker-compose.yml up -d --build
-      - name: Verify runtime sandbox controls
-        id: runtime-sandbox
-        continue-on-error: true
-        run: >-
-          docker compose -f .devcontainer/docker-compose.yml exec
-          -T --user node devcontainer
-          bash -lc 'cd "$SECURE_PROJECT_ROOT" && exec bash scripts/verify-security.sh'
-      - name: Record runtime sandbox limitation
-        if: ${{ steps.runtime-sandbox.outcome == 'failure' }}
-        run: |
-          {
-            echo "## Runtime sandbox verification"
-            echo "GitHub-hosted Docker could not execute Bubblewrap."
-            echo "The portable host/runtime probe must pass locally before release; static Compose, seccomp, proxy, DNS, and test gates continue."
-          } >> "$GITHUB_STEP_SUMMARY"
       - name: Scan Dev Container image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

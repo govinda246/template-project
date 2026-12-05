@@ -16,6 +16,15 @@ test('shared Agent synchronization is validation-only in CI', () => {
   );
 });
 
+test('Bubblewrap runtime verification is blocking in CI', () => {
+  const runtime = workflow.slice(
+    workflow.indexOf('      - name: Verify host Bubblewrap runtime controls'),
+    workflow.indexOf('      - name: Scan repository for misconfiguration and secrets'),
+  );
+  assert.match(runtime, /bash scripts\/verify-security\.sh/);
+  assert.doesNotMatch(runtime, /continue-on-error/);
+});
+
 function step(name) {
   const start = workflow.indexOf(`      - name: ${name}\n`);
   assert.notEqual(start, -1, `missing workflow step: ${name}`);
