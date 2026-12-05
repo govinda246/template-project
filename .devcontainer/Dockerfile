@@ -31,18 +31,27 @@ RUN apt-get update \
         --ignore-scripts \
         --package-lock=false \
         brace-expansion@5.0.11 \
+        cross-spawn@7.1.0 \
+        tar@8.0.2 \
         undici@6.29.1 \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/brace-expansion/package.json').version")" = "5.0.11" \
+    && test "$(node -p "require('/tmp/npm-security-patches/node_modules/cross-spawn/package.json').version")" = "7.1.0" \
+    && test "$(node -p "require('/tmp/npm-security-patches/node_modules/tar/package.json').version")" = "8.0.2" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/undici/package.json').version")" = "6.29.1" \
     && rm -rf \
         /usr/local/lib/node_modules/npm/node_modules/brace-expansion \
+        /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+        /usr/local/lib/node_modules/npm/node_modules/tar \
         /usr/local/lib/node_modules/npm/node_modules/undici \
     && cp -a \
         /tmp/npm-security-patches/node_modules/brace-expansion \
+        /tmp/npm-security-patches/node_modules/cross-spawn \
+        /tmp/npm-security-patches/node_modules/tar \
         /tmp/npm-security-patches/node_modules/undici \
         /usr/local/lib/node_modules/npm/node_modules/ \
     && rm -rf /tmp/npm-security-patches \
     && npm --version \
+    && node -e "process.chdir('/usr/local/lib/node_modules/npm'); require('cross-spawn'); require('tar')" \
     && git config --system --replace-all safe.directory /workspaces/template-project \
     && git config --system core.filemode false \
     && mkdir -p \

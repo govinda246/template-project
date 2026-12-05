@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const dockerfile = await readFile(
+  new URL('../.devcontainer/Dockerfile', import.meta.url),
+  'utf8',
+);
+
+for (const [name, version] of [
+  ['brace-expansion', '5.0.11'],
+  ['cross-spawn', '7.1.0'],
+  ['tar', '8.0.2'],
+  ['undici', '6.29.1'],
+]) {
+  test(`Dev Container patches npm bundled ${name}`, () => {
+    assert.match(
+      dockerfile,
+      new RegExp(`${name}@${version.replaceAll('.', '\\.')}`),
+    );
+    assert.match(
+      dockerfile,
+      new RegExp(
+        `require\\('/tmp/npm-security-patches/node_modules/${name}/package\\.json'\\).*${version.replaceAll('.', '\\.')}`,
+      ),
+    );
+    assert.match(
+      dockerfile,
+      new RegExp(
+        `/usr/local/lib/node_modules/npm/node_modules/${name}`,
+      ),
+    );
+  });
+}
