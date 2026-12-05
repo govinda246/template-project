@@ -57,9 +57,11 @@ expect_failure "$secure_run" --offline git -c core.hooksPath=/tmp/hooks status
 expect_failure "$secure_run" --offline git commit
 expect_failure "$secure_run" --offline sh -c 'echo x >> "$SECURE_PROJECT_ROOT/.git/config"'
 expect_failure "$secure_run" --offline sh -c 'echo x > "$SECURE_PROJECT_ROOT/.git/hooks/pre-commit"'
-expect_failure "$secure_run" --offline test -w "$project_root/.git/hooks"
+expect_failure "$secure_run" --offline sh -c \
+  'echo x > "$SECURE_PROJECT_ROOT/.git/hooks/agent-write-test"'
 if [[ -d "$project_root/.git/modules" ]]; then
-  expect_failure "$secure_run" --offline test -w "$project_root/.git/modules"
+  expect_failure "$secure_run" --offline sh -c \
+    'echo x > "$SECURE_PROJECT_ROOT/.git/modules/agent-write-test"'
 fi
 expect_failure "$secure_run" --offline sh -c 'echo x > "$SECURE_PROJECT_ROOT/scripts/secure-run"'
 
@@ -75,10 +77,14 @@ fixture_run() {
   SECURE_PROJECT_ROOT="$git_fixture" "$secure_run" --offline "$@"
 }
 
-expect_failure fixture_run test -w "$git_fixture/.git/config"
-expect_failure fixture_run test -w "$git_fixture/.git/hooks"
-expect_failure fixture_run test -w "$git_fixture/.git/modules"
-expect_failure fixture_run test -w "$git_fixture/.git/config.worktree"
+expect_failure fixture_run sh -c \
+  'echo x >> "$SECURE_PROJECT_ROOT/.git/config"'
+expect_failure fixture_run sh -c \
+  'echo x > "$SECURE_PROJECT_ROOT/.git/hooks/agent-write-test"'
+expect_failure fixture_run sh -c \
+  'echo x > "$SECURE_PROJECT_ROOT/.git/modules/agent-write-test"'
+expect_failure fixture_run sh -c \
+  'echo x > "$SECURE_PROJECT_ROOT/.git/config.worktree/agent-write-test"'
 expect_failure fixture_run sh -c \
   'echo x > "$SECURE_PROJECT_ROOT/.git/hooks/agent-hook"'
 expect_failure fixture_run git add sample.txt .gitattributes
