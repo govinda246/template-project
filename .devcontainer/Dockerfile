@@ -50,22 +50,22 @@ RUN apt-get update \
     && cp -a \
         /tmp/npm-security-patches/node_modules/. \
         "$npm_root/node_modules/" \
-    && find "$npm_root/node_modules" \
+    && find /usr/local \
         -mindepth 2 \
         -type d \
         -name cross-spawn \
         -exec cp -a /tmp/npm-security-patches/node_modules/cross-spawn/. {} \; \
-    && find "$npm_root/node_modules" \
+    && find /usr/local \
         -mindepth 2 \
         -type d \
         -name tar \
         -exec cp -a /tmp/npm-security-patches/node_modules/tar/. {} \; \
-    && ! find "$npm_root/node_modules" \
+    && ! find /usr/local \
         -type f \
         -path '*/cross-spawn/package.json' \
         -exec grep -l '"version": "7.0.6"' {} + \
         | grep -q . \
-    && ! find "$npm_root/node_modules" \
+    && ! find /usr/local \
         -type f \
         -path '*/tar/package.json' \
         -exec grep -l '"version": "7.5.23"' {} + \
@@ -73,6 +73,8 @@ RUN apt-get update \
     && rm -rf /tmp/npm-security-patches \
     && npm --version \
     && node -e "require('$npm_root/node_modules/cross-spawn'); require('$npm_root/node_modules/tar')" \
+    && eslint --version \
+    && pnpm --version \
     && git config --system --replace-all safe.directory /workspaces/template-project \
     && git config --system core.filemode false \
     && mkdir -p \

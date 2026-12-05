@@ -79,6 +79,8 @@ jobs:
             find /usr/local -type f \( -path "*/cross-spawn/package.json" -o -path "*/tar/package.json" \) \
               -exec sh -c '"'"'printf "%s " "$1"; grep -m1 "\"version\"" "$1"'"'"' sh {} \;
           '
+          docker run --rm --entrypoint node secure-template-devcontainer:ci -e \
+            'const fs=require("fs"),cp=require("child_process"); const out=cp.execFileSync("find",["/usr/local","-type","f"],{encoding:"utf8"}).trim().split("\n"); const stale=out.filter(p=>(p.endsWith("/cross-spawn/package.json")&&JSON.parse(fs.readFileSync(p)).version==="7.0.6")||(p.endsWith("/tar/package.json")&&JSON.parse(fs.readFileSync(p)).version==="7.5.23")); if(stale.length){console.error(stale.join("\n"));process.exit(1)}'
       - name: Start isolated guardrail stack
         run: docker compose -f .devcontainer/docker-compose.yml up -d --build
       - name: Verify runtime sandbox controls
