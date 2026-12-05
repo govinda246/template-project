@@ -73,6 +73,12 @@ jobs:
           output: trivy-dependencies.txt
       - name: Build Dev Container image for scanning
         run: docker build -f .devcontainer/Dockerfile -t secure-template-devcontainer:ci .
+      - name: Inspect bundled npm package copies
+        run: |
+          docker run --rm --entrypoint sh secure-template-devcontainer:ci -c '
+            find /usr/local -type f \( -path "*/cross-spawn/package.json" -o -path "*/tar/package.json" \) \
+              -exec sh -c '"'"'printf "%s " "$1"; grep -m1 "\"version\"" "$1"'"'"' sh {} \;
+          '
       - name: Start isolated guardrail stack
         run: docker compose -f .devcontainer/docker-compose.yml up -d --build
       - name: Verify runtime sandbox controls
