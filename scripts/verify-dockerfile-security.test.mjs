@@ -42,7 +42,7 @@ test('Dev Container installs the complete patched dependency tree', () => {
     dockerfile,
     /find "\$npm_root\/node_modules"[\s\S]*-name cross-spawn[\s\S]*-name tar/u,
   );
-  assert.match(dockerfile, /npm root -g/);
+  assert.match(dockerfile, /readlink -f "\$\(command -v npm\)"/);
   assert.match(dockerfile, /version": "7\.0\.6"/);
   assert.match(dockerfile, /version": "7\.5\.23"/);
 });

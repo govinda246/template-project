@@ -38,7 +38,10 @@ RUN apt-get update \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/cross-spawn/package.json').version")" = "7.1.0" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/tar/package.json').version")" = "8.0.2" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/undici/package.json').version")" = "6.29.1" \
-    && npm_root="$(npm root -g)/npm" \
+    && npm_executable="$(readlink -f "$(command -v npm)")" \
+    && npm_root="$(cd "$(dirname "$npm_executable")/.." && pwd)" \
+    && test -f "$npm_root/package.json" \
+    && test "$(node -p "require('$npm_root/package.json').name")" = "npm" \
     && rm -rf \
         "$npm_root/node_modules/brace-expansion" \
         "$npm_root/node_modules/cross-spawn" \
