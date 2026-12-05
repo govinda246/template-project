@@ -76,7 +76,7 @@ jobs:
       - name: Start isolated guardrail stack
         run: docker compose -f .devcontainer/docker-compose.yml up -d --build
       - name: Verify runtime sandbox controls
-        run: docker compose -f .devcontainer/docker-compose.yml exec -T --user node devcontainer bash scripts/verify-security.sh
+        run: docker compose -f .devcontainer/docker-compose.yml exec -T --user node -w /workspaces/template-project devcontainer bash scripts/verify-security.sh
       - name: Scan Dev Container image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
