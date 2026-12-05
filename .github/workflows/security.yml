@@ -46,7 +46,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends bubblewrap
           sudo install -d -m 0755 /opt/secure-template
-          sudo install -m 0755 scripts/secure-run scripts/git-policy /opt/secure-template/
+          sudo install -m 0755 scripts/secure-run /opt/secure-template/
+          sudo install -m 0755 scripts/git-policy /opt/secure-template/git
           sudo install -m 0755 scripts/secure-shell /opt/secure-template/
           sudo install -m 0644 scripts/git-policy.mjs /opt/secure-template/
           if [[ ! -x /usr/local/bin/node ]]; then
