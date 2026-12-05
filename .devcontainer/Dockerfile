@@ -51,7 +51,7 @@ RUN apt-get update \
         /usr/local/lib/node_modules/npm/node_modules/ \
     && rm -rf /tmp/npm-security-patches \
     && npm --version \
-    && node -e "process.chdir('/usr/local/lib/node_modules/npm'); require('cross-spawn'); require('tar')" \
+    && node -e "require('/usr/local/lib/node_modules/npm/node_modules/cross-spawn'); require('/usr/local/lib/node_modules/npm/node_modules/tar')" \
     && git config --system --replace-all safe.directory /workspaces/template-project \
     && git config --system core.filemode false \
     && mkdir -p \
