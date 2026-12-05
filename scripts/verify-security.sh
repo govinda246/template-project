@@ -40,8 +40,13 @@ for protected_path in \
   .devcontainer .github .vscode scripts .gitattributes .gitignore .gitmodules \
   package.json package-lock.json tsconfig.json vite.config.ts vitest.config.ts
 do
-  if [[ -e "$project_root/$protected_path" ]]; then
-    expect_failure "$secure_run" --offline test -w "$project_root/$protected_path"
+  protected_target="$project_root/$protected_path"
+  if [[ -d "$protected_target" ]]; then
+    expect_failure "$secure_run" --offline sh -c \
+      'printf x > "$1/.agent-write-test"' sh "$protected_target"
+  elif [[ -f "$protected_target" ]]; then
+    expect_failure "$secure_run" --offline sh -c \
+      'printf x >> "$1"' sh "$protected_target"
   fi
 done
 expect_success "$secure_run" --offline git status --short
