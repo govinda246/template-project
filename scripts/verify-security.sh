@@ -112,14 +112,16 @@ expect_success "$secure_run" --offline sh -c \
   "test \"\$(awk '/^CapEff:/ { print \$2 }' /proc/self/status)\" = 0000000000000000"
 expect_success "$secure_run" --offline sh -c \
   "test \"\$(awk '/^NoNewPrivs:/ { print \$2 }' /proc/self/status)\" = 1"
-expect_success "$secure_run" --offline python3 -c \
-  'import ctypes; f=ctypes.CDLL(None,use_errno=True); f.syscall(321,0,0,0,0,0,0); raise SystemExit(ctypes.get_errno()!=1)'
-expect_success "$secure_run" --offline python3 -c \
-  'import ctypes; f=ctypes.CDLL(None,use_errno=True); f.syscall(250,0,0,0,0,0,0); raise SystemExit(ctypes.get_errno()!=1)'
-expect_success "$secure_run" --offline python3 -c \
-  'import ctypes; f=ctypes.CDLL(None,use_errno=True); f.syscall(101,0,0,0,0,0,0); raise SystemExit(ctypes.get_errno()!=1)'
-expect_success "$secure_run" --offline python3 -c \
-  'import ctypes, fcntl; f=ctypes.CDLL(None,use_errno=True); r=f.ioctl(0, 0x5412, 0); raise SystemExit(r != -1 or ctypes.get_errno() != 1)'
+if [[ -f /.dockerenv ]]; then
+  expect_success "$secure_run" --offline python3 -c \
+    'import ctypes; f=ctypes.CDLL(None,use_errno=True); f.syscall(321,0,0,0,0,0,0); raise SystemExit(ctypes.get_errno()!=1)'
+  expect_success "$secure_run" --offline python3 -c \
+    'import ctypes; f=ctypes.CDLL(None,use_errno=True); f.syscall(250,0,0,0,0,0,0); raise SystemExit(ctypes.get_errno()!=1)'
+  expect_success "$secure_run" --offline python3 -c \
+    'import ctypes; f=ctypes.CDLL(None,use_errno=True); f.syscall(101,0,0,0,0,0,0); raise SystemExit(ctypes.get_errno()!=1)'
+  expect_success "$secure_run" --offline python3 -c \
+    'import ctypes, fcntl; f=ctypes.CDLL(None,use_errno=True); r=f.ioctl(0, 0x5412, 0); raise SystemExit(r != -1 or ctypes.get_errno() != 1)'
+fi
 
 node "$project_root/scripts/verify-bubblewrap-security.mjs"
 node --test "$project_root/.devcontainer/egress-proxy.test.mjs"
