@@ -44,7 +44,7 @@ jobs:
       - name: Scan repository for misconfiguration and secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: latest
+          version: 0.76.2
           scan-type: fs
           scan-ref: .
           scanners: misconfig,secret
@@ -62,7 +62,7 @@ jobs:
       - name: Generate dependency vulnerability report
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: latest
+          version: 0.76.2
           scan-type: fs
           scan-ref: .
           scanners: vuln
@@ -73,10 +73,14 @@ jobs:
           output: trivy-dependencies.txt
       - name: Build Dev Container image for scanning
         run: docker build -f .devcontainer/Dockerfile -t secure-template-devcontainer:ci .
+      - name: Start isolated guardrail stack
+        run: docker compose -f .devcontainer/docker-compose.yml up -d --build
+      - name: Verify runtime sandbox controls
+        run: docker compose -f .devcontainer/docker-compose.yml exec -T --user node devcontainer bash scripts/verify-security.sh
       - name: Scan Dev Container image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: latest
+          version: 0.76.2
           scan-type: image
           image-ref: secure-template-devcontainer:ci
           scanners: vuln
@@ -87,7 +91,7 @@ jobs:
       - name: Generate CycloneDX SBOM
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: latest
+          version: 0.76.2
           scan-type: fs
           scan-ref: .
           skip-dirs: .git,node_modules
@@ -96,7 +100,7 @@ jobs:
       - name: Block fixable dependency vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: latest
+          version: 0.76.2
           scan-type: fs
           scan-ref: .
           scanners: vuln
@@ -109,7 +113,7 @@ jobs:
       - name: Block fixable Dev Container vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: latest
+          version: 0.76.2
           scan-type: image
           image-ref: secure-template-devcontainer:ci
           scanners: vuln
@@ -134,18 +138,14 @@ jobs:
           retention-days: 30
       - name: Run tests
         run: npm test
-      - name: Run bootstrap tests
-        run: node --test scripts/init-project.test.mjs scripts/setup-shared-agent.test.mjs scripts/sync-shared-agent.test.mjs scripts/verify-shared-agent.test.mjs scripts/verify-trivy-policy.test.mjs
-      - name: Run proxy security tests
-        run: node --test .devcontainer/egress-proxy.test.mjs .devcontainer/dns-filter.test.mjs
+      - name: Run all Node harness and security tests
+        run: node --test scripts/*.test.mjs .devcontainer/*.test.mjs
+      - name: Verify source quality guards
+        run: npm run quality
       - name: Verify resolved Compose security controls
         run: node scripts/verify-compose-security.mjs
       - name: Verify Bubblewrap seccomp policy
         run: node scripts/verify-bubblewrap-security.mjs
-      - name: Verify effective Copilot and VS Code settings
-        run: node --test scripts/verify-vscode-settings.test.mjs
-      - name: Test egress audit parser
-        run: node --test scripts/audit-egress-logs.test.mjs
       - name: Verify repository VS Code settings
         run: node scripts/verify-vscode-settings.mjs
       - name: Verify DNS containment in Compose
@@ -154,3 +154,6 @@ jobs:
         run: npm run build
       - name: Verify lockfile
         run: npm ci --ignore-scripts
+      - name: Stop isolated guardrail stack
+        if: ${{ always() }}
+        run: docker compose -f .devcontainer/docker-compose.yml down --remove-orphans

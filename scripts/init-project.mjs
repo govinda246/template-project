@@ -24,6 +24,7 @@ const TEMPLATE_WORKSPACE = '/workspaces/template-project';
 const TEMPLATE_REPOSITORY = 'https://github.com/govinda246/template-project';
 const TEMPLATE_PAGES = 'https://govinda246.github.io/template-project';
 const TEMPLATE_ROOT_NAME = 'template-project';
+const REAL_GIT = '/usr/bin/git';
 
 const replacedFiles = [
   'package.json',
@@ -91,7 +92,7 @@ function parseArgs(args) {
 }
 
 function runGit(root, args, options = {}) {
-  return spawnSync('git', args, {
+  return spawnSync(REAL_GIT, args, {
     cwd: root,
     encoding: 'utf8',
     ...options,

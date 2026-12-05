@@ -84,6 +84,21 @@ const unshareRules = profile.syscalls.filter(
   (rule) => rule.names.includes('unshare'),
 );
 assert.equal(unshareRules.some((rule) => !rule.args && !rule.includes), false);
+assert.ok(
+  profile.syscalls.some(
+    (rule) =>
+      rule.action === 'SCMP_ACT_ERRNO' &&
+      rule.names.includes('ioctl') &&
+      rule.args?.some(
+        (argument) =>
+          argument.index === 1 &&
+          argument.op === 'SCMP_CMP_EQ' &&
+          argument.value === 0x5412 &&
+          rule.errnoRet === 1,
+      ),
+  ),
+  'TIOCSTI terminal input injection must be denied explicitly.',
+);
 assert.equal(
   profile.syscalls.some(
     (rule) =>

@@ -940,7 +940,8 @@
             <p>
               <code>.git/config</code>、<code>config.worktree</code>、<code>hooks</code>、
               <code>modules</code>と、<code>.devcontainer</code>、<code>.github</code>、
-              <code>.vscode</code>、<code>scripts</code>。
+              <code>.vscode</code>、<code>scripts</code>、package/lockfile、
+              TypeScript・Vite・Vitest設定ファイル。
             </p>
           </article>
           <article class="card">
@@ -1018,8 +1019,8 @@
               <tr>
                 <td>Git設定・hook・submodule metadata、ガードレール、scriptsを書き換え</td>
                 <td>
-                  ローカルcommit用のindex、object、ref、HEADだけを書き込み可能にし、
-                  エージェントが自身の制限、CI、信頼スクリプトを同じ実行中に書き換える経路を防ぎます。
+                  Agent経由のGitラッパーは<code>add</code>と<code>commit</code>を拒否し、
+                  Agentがガードレール、依存関係、CI、信頼スクリプトを同じ実行中に書き換える経路を防ぎます。
                 </td>
                 <td><span class="verdict keep">主要防御</span></td>
                 <td>
@@ -1226,6 +1227,16 @@
           allowlistは通信先を絞るだけで、URLやrequest bodyの内容を無害化しません。
         </div>
         <div class="callout" style="margin-top: 1rem">
+          <strong>CODEOWNERS:</strong>
+          公開テンプレートは固有のGitHubユーザーを残さず、コメント化された
+          <code>&lt;code-owner&gt;</code>を含みます。再利用時はVS Codeの
+          <code>Configure CODEOWNERS</code>タスクで
+          <code>@user</code>または<code>@org/team</code>を指定し、
+          内容を確認してからBranch protectionの
+          <code>Require review from Code Owners</code>を有効にします。
+          ファイルだけではマージレビューは強制されません。
+        </div>
+        <div class="callout" style="margin-top: 1rem">
           <strong>緩和方針:</strong>
           「できることを増やす」より「今回必要な1機能だけを期限付きで許可する」方が安全です。
           緩和後もネットワーク、資格情報、ファイル、Docker権限は別々に見直し、
@@ -1281,7 +1292,9 @@
                 <td>プロジェクト領域内のファイル破壊・改ざん</td>
                 <td>
                   ゲーム開発のため<code>src</code>など多くのファイルが書き込み可能で、
-                  ローカルcommitのためindex、object、ref、HEADも書き込み可能です。
+                  Gitのindex、object、ref、HEADもAgentと同じsandbox userから書き込み可能です。
+                  PATH上のGitラッパーは<code>add</code>/<code>commit</code>を拒否しますが、
+                  絶対パスの<code>/usr/bin/git</code>を使うプロセスとは識別できません。
                 </td>
                 <td>Git設定・hook・submodule metadataとガードレールは読み取り専用にできる</td>
                 <td>Git差分、バックアップ、遠隔コピー、重要ファイルの権限分離、未コミット作業の回収手順</td>

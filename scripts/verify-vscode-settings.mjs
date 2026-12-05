@@ -24,10 +24,39 @@ const NETWORK_ALLOWLIST = [
   'github.gallerycdn.vsassets.io',
   'dbaeumer.gallerycdn.vsassets.io',
   'esbenp.gallerycdn.vsassets.io',
+  'dbaeumer.gallery.vsassets.io',
+  'esbenp.gallery.vsassets.io',
+  'ms-ceintl.gallerycdn.vsassets.io',
+  'ms-ceintl.gallery.vsassets.io',
   'api.individual.githubcopilot.com',
   'api.githubcopilot.com',
   'copilot-proxy.githubusercontent.com',
 ];
+
+const TERMINAL_AUTO_APPROVE = {
+  'git --no-pager status --short': true,
+  'git --no-pager diff --no-ext-diff --no-textconv': true,
+  'git --no-pager diff --no-ext-diff --no-textconv --check': true,
+};
+
+const COMMON_REQUIRED_VALUES = new Map([
+  ['chat.defaultConfiguration.mode', 'interactive'],
+  ['chat.defaultConfiguration.approvals', 'manual'],
+  ['chat.tools.global.autoApprove', false],
+  ['chat.tools.eligibleForAutoApproval.runInTerminal', true],
+  ['chat.tools.eligibleForAutoApproval.sendToTerminal', false],
+  ['chat.tools.terminal.enableAutoApprove', true],
+  ['chat.agent.sandbox.enabled', 'on'],
+  ['chat.agent.sandbox.network.allowNetwork', true],
+  ['chat.agent.sandbox.network.allowLocalNetwork', false],
+  ['chat.agent.sandbox.fileSystem.allowDevToolAccess', false],
+  ['chat.agent.sandbox.credentials.authenticategit', false],
+  ['chat.agent.sandbox.credentials.authenticategh', false],
+  ['chat.agent.sandbox.allowUnsandboxedCommands', false],
+  ['chat.agent.sandbox.mcpServers', true],
+  ['chat.agent.sandbox.lspServers', true],
+  ['chat.sessionSync.enabled', false],
+]);
 
 function stripJsonComments(contents) {
   let result = '';
@@ -101,20 +130,7 @@ export function verifyEffectiveSettings(devcontainer, workspace) {
   const effective = { ...remoteSettings, ...workspace };
 
   const requiredValues = new Map([
-    ['chat.defaultConfiguration.mode', 'interactive'],
-    ['chat.defaultConfiguration.approvals', 'manual'],
-    ['chat.tools.global.autoApprove', false],
-    ['chat.tools.eligibleForAutoApproval.runInTerminal', true],
-    ['chat.tools.eligibleForAutoApproval.sendToTerminal', false],
-    ['chat.tools.terminal.enableAutoApprove', true],
-    ['chat.agent.sandbox.enabled', 'on'],
-    ['chat.agent.sandbox.network.allowNetwork', true],
-    ['chat.agent.sandbox.network.allowLocalNetwork', false],
-    ['chat.agent.sandbox.fileSystem.allowDevToolAccess', false],
-    ['chat.agent.sandbox.credentials.authenticategit', false],
-    ['chat.agent.sandbox.credentials.authenticategh', false],
-    ['chat.agent.sandbox.allowUnsandboxedCommands', false],
-    ['chat.sessionSync.enabled', false],
+    ...COMMON_REQUIRED_VALUES,
     ['terminal.integrated.defaultProfile.linux', 'Secure shell'],
   ]);
 
@@ -138,11 +154,7 @@ export function verifyEffectiveSettings(devcontainer, workspace) {
   );
   assert.deepEqual(
     effective['chat.tools.terminal.autoApprove'],
-    {
-      'git --no-pager status --short': true,
-      'git --no-pager diff --no-ext-diff --no-textconv': true,
-      'git --no-pager diff --no-ext-diff --no-textconv --check': true,
-    },
+    TERMINAL_AUTO_APPROVE,
     'Effective VS Code setting chat.tools.terminal.autoApprove must match the allowlist.',
   );
   assert.deepEqual(effective['chat.tools.urls.autoApprove'], {});
@@ -165,6 +177,52 @@ export function verifyEffectiveSettings(devcontainer, workspace) {
   return effective;
 }
 
+export function verifyCommonSettings(settings, label) {
+  for (const [setting, expected] of COMMON_REQUIRED_VALUES) {
+    assert.deepEqual(
+      valueAt(settings, setting),
+      expected,
+      `${label} setting ${setting} must be ${JSON.stringify(expected)}.`,
+    );
+  }
+  assert.deepEqual(
+    settings['chat.tools.edits.autoApprove'],
+    EDITS_ALLOWLIST,
+    `${label} setting chat.tools.edits.autoApprove must match the allowlist.`,
+  );
+  assert.deepEqual(
+    settings['chat.tools.terminal.autoApprove'],
+    TERMINAL_AUTO_APPROVE,
+    `${label} setting chat.tools.terminal.autoApprove must match the allowlist.`,
+  );
+  assert.deepEqual(
+    settings['chat.tools.urls.autoApprove'],
+    {},
+    `${label} setting chat.tools.urls.autoApprove must remain empty.`,
+  );
+  assert.deepEqual(
+    settings['chat.agent.sandbox.network.allowedDomains'],
+    NETWORK_ALLOWLIST,
+    `${label} setting chat.agent.sandbox.network.allowedDomains must match the allowlist.`,
+  );
+  assert.deepEqual(
+    settings['chat.agentFilesLocations'],
+    {
+      '.github/agents': true,
+      '.github/shared/agents': true,
+    },
+    `${label} setting chat.agentFilesLocations must be limited to approved locations.`,
+  );
+  assert.deepEqual(
+    settings['chat.agentSkillsLocations'],
+    {
+      '.github/shared/skills': true,
+    },
+    `${label} setting chat.agentSkillsLocations must be limited to the shared skills location.`,
+  );
+  return settings;
+}
+
 export async function verifyWorkspaceSettings(root) {
   const devcontainer = await parseJsonc(
     path.join(root, '.devcontainer/devcontainer.json'),
@@ -172,6 +230,23 @@ export async function verifyWorkspaceSettings(root) {
   const workspace = await parseJsonc(
     path.join(root, '.vscode/settings.json'),
   );
+  const egressAllowlist = (await readFile(
+    path.join(root, '.devcontainer/egress-allowlist.txt'),
+    'utf8',
+  ))
+    .split(/\r?\n/u)
+    .map((line) => line.trim().toLowerCase())
+    .filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(
+    egressAllowlist,
+    NETWORK_ALLOWLIST,
+    'Dev Container egress and Agent sandbox allowlists must match exactly.',
+  );
+  verifyCommonSettings(
+    devcontainer.customizations?.vscode?.settings,
+    'Dev Container',
+  );
+  verifyCommonSettings(workspace, 'workspace');
   return verifyEffectiveSettings(devcontainer, workspace);
 }
 

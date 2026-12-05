@@ -33,6 +33,17 @@
       "problemMatcher": []
     },
     {
+      "label": "Configure CODEOWNERS",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "scripts/configure-codeowners.mjs",
+        "--owner",
+        "${input:codeOwner}"
+      ],
+      "problemMatcher": []
+    },
+    {
       "label": "secure: typecheck",
       "type": "shell",
       "command": "/opt/secure-template/secure-run",
@@ -142,6 +153,11 @@
       "type": "promptString",
       "description": "Shared Agent repository URL (optional; leave empty to skip)",
       "default": ""
+    },
+    {
+      "id": "codeOwner",
+      "type": "promptString",
+      "description": "GitHub Code Owner user or organization team (@user or @org/team)"
     }
   ]
 }

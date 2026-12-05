@@ -7,6 +7,7 @@ import { syncSharedAgent } from './sync-shared-agent.mjs';
 
 const SUBMODULE_PATH = '.github/shared';
 const POLICY_PATH = '.github/shared-agent-policy.json';
+const REAL_GIT = '/usr/bin/git';
 
 function parseArgs(args) {
   const options = { url: '', branch: '' };
@@ -60,7 +61,7 @@ async function pathExists(target) {
 }
 
 function git(root, args, cwd = root) {
-  const result = spawnSync('git', args, {
+  const result = spawnSync(REAL_GIT, args, {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -73,7 +74,7 @@ function git(root, args, cwd = root) {
 
 function configuredSubmodule(root) {
   const result = spawnSync(
-    'git',
+    REAL_GIT,
     [
       'config',
       '--file',
@@ -112,7 +113,7 @@ function configuredSubmodule(root) {
 
 function gitlinkExists(root) {
   const result = spawnSync(
-    'git',
+    REAL_GIT,
     ['ls-files', '--stage', '--', SUBMODULE_PATH],
     { cwd: root, encoding: 'utf8' },
   );
@@ -163,7 +164,7 @@ async function removeSubmoduleRegistration(root, registration) {
     (await pathExists(path.join(root, '.gitmodules')))
   ) {
     const removeSection = spawnSync(
-      'git',
+      REAL_GIT,
       [
         'config',
         '--file',
@@ -183,7 +184,7 @@ async function removeSubmoduleRegistration(root, registration) {
   const gitmodulesPath = path.join(root, '.gitmodules');
   if (await pathExists(gitmodulesPath)) {
     const remaining = spawnSync(
-      'git',
+      REAL_GIT,
       ['config', '--file', '.gitmodules', '--get-regexp', '^submodule\\.'],
       { cwd: root, encoding: 'utf8' },
     );

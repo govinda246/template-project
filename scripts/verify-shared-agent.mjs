@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const SUBMODULE_PATH = '.github/shared';
 const APPROVED_URL = 'https://github.com/govinda246/shared-agent.git';
 const APPROVED_COMMIT = '6ef1b03d811aaa99fbebc80fda3f8a191246e639';
+const REAL_GIT = '/usr/bin/git';
 const REQUIRED_FILES = [
   'copilot-instructions.md',
   'hooks.yml',
@@ -16,6 +17,24 @@ const REQUIRED_DIRECTORIES = [
   'skills',
   'bin',
 ];
+const REQUIRED_HOOKS = new Map([
+  ['before_spec', ['project-context', 'required']],
+  ['after_spec', ['spec-review', 'required']],
+  ['before_design', ['technical-context', 'required']],
+  ['after_design', ['adr-review', 'required']],
+  ['after_plan', ['plan-review', 'required']],
+  ['before_implement', ['implementation-preflight', 'required']],
+  ['after_implement', ['verify', 'required']],
+  ['before_verify', ['verification-context', 'optional']],
+  ['after_verify', ['verification-review', 'required']],
+]);
+const REQUIRED_AGENT_POLICIES = new Map([
+  ['conductor', ['MAI Code 2', 'required', 'true']],
+  ['implementer', ['MAI Code 2 Flash', 'required', 'false']],
+  ['verifier', ['MAI Code 2 Flash', 'required', 'false']],
+  ['architect', ['MAI Code 2', 'required', 'false']],
+  ['reviewer', ['MAI Code 2', 'required', 'false']],
+]);
 const FORBIDDEN_PATTERNS = [
   /chat\.tools\..*autoApprove["']?\s*[:=]\s*true/iu,
   /chat\.agent\.sandbox\.allowUnsandboxedCommands["']?\s*[:=]\s*true/iu,
@@ -42,7 +61,7 @@ export async function loadSharedAgentPolicy(root) {
 }
 
 function git(root, args, cwd = root) {
-  const result = spawnSync('git', args, {
+  const result = spawnSync(REAL_GIT, args, {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -59,7 +78,7 @@ function canonicalUrl(value) {
 
 function fileModeIsTrusted(sharedRoot) {
   const result = spawnSync(
-    'git',
+    REAL_GIT,
     ['config', '--bool', 'core.filemode'],
     { cwd: sharedRoot, encoding: 'utf8' },
   );
@@ -157,6 +176,71 @@ async function walkFiles(root) {
   return files;
 }
 
+function parseFrontmatter(contents, relativePath) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(contents);
+  if (!match) {
+    throw new Error(`${relativePath} must start with YAML frontmatter.`);
+  }
+  const values = new Map();
+  for (const line of match[1].split(/\r?\n/u)) {
+    const entry = /^([a-z-]+):\s*(.*?)\s*$/u.exec(line);
+    if (entry) {
+      if (values.has(entry[1])) {
+        throw new Error(
+          `${relativePath} contains duplicate frontmatter key ${entry[1]}.`,
+        );
+      }
+      values.set(entry[1], entry[2]);
+    }
+  }
+  return values;
+}
+
+async function verifyAgentHarness(sharedRoot) {
+  const hooks = await readFile(path.join(sharedRoot, 'hooks.yml'), 'utf8');
+  for (const [event, [skill, mode]] of REQUIRED_HOOKS) {
+    const eventMatches = hooks.match(new RegExp(`^  ${event}:$`, 'gmu')) ?? [];
+    if (eventMatches.length !== 1) {
+      throw new Error(`Shared Agent hook ${event} must be declared exactly once.`);
+    }
+    const pattern = new RegExp(
+      `^  ${event}:\\r?\\n    - skill: ${skill}\\r?\\n      mode: ${mode}\\r?$`,
+      'mu',
+    );
+    if (!pattern.test(hooks)) {
+      throw new Error(
+        `Shared Agent hook ${event} must invoke ${skill} in ${mode} mode.`,
+      );
+    }
+    const skillFile = path.join(sharedRoot, 'skills', skill, 'SKILL.md');
+    const skillStats = await lstat(skillFile).catch(() => null);
+    if (!skillStats?.isFile() || skillStats.isSymbolicLink()) {
+      throw new Error(
+        `Shared Agent hook ${event} references missing skill file skills/${skill}/SKILL.md.`,
+      );
+    }
+  }
+
+  for (const [name, [model, modelPolicy, userInvocable]] of REQUIRED_AGENT_POLICIES) {
+    const relativePath = `agents/${name}.agent.md`;
+    const contents = await readFile(path.join(sharedRoot, relativePath), 'utf8');
+    const frontmatter = parseFrontmatter(contents, relativePath);
+    const expected = new Map([
+      ['name', name],
+      ['model', model],
+      ['model-policy', modelPolicy],
+      ['user-invocable', userInvocable],
+    ]);
+    for (const [key, value] of expected) {
+      if (frontmatter.get(key) !== value) {
+        throw new Error(
+          `${relativePath} must set ${key}: ${value} in frontmatter.`,
+        );
+      }
+    }
+  }
+}
+
 export async function verifyCheckedOutContract(root, policy = {}) {
   const sharedRoot = path.join(root, SUBMODULE_PATH);
   const actualCommit = git(root, ['rev-parse', 'HEAD'], sharedRoot);
@@ -182,6 +266,11 @@ export async function verifyCheckedOutContract(root, policy = {}) {
         `${SUBMODULE_PATH}/${relativePath} must be a ${expectedDirectory ? 'directory' : 'file'}.`,
       );
     }
+  }
+  const approvedHarness =
+    canonicalUrl(policy.url ?? APPROVED_URL) === canonicalUrl(APPROVED_URL);
+  if (approvedHarness) {
+    await verifyAgentHarness(sharedRoot);
   }
 
   const trustFileMode = fileModeIsTrusted(sharedRoot);

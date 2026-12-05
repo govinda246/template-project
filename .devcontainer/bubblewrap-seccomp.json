@@ -425,6 +425,20 @@
     },
     {
       "names": [
+        "ioctl"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1,
+      "args": [
+        {
+          "index": 1,
+          "value": 21522,
+          "op": "SCMP_CMP_EQ"
+        }
+      ]
+    },
+    {
+      "names": [
         "socket"
       ],
       "action": "SCMP_ACT_ALLOW",

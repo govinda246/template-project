@@ -116,7 +116,7 @@ Composeの`json-file`ログはコンテナごとに10 MBではなく、egress pr
 
 セキュアシェルは`--interactive`を使い、制御端末とジョブ制御を保持します。通常の単発実行では新しいセッションを作成して分離します。
 
-信頼される`secure-run`と`secure-shell`はイメージ生成時にroot所有で`/opt/secure-template`へ配置されます。VS CodeとCopilotはワークスペース内の同名ファイルを実行しません。PATH上の`git`も同じ信頼領域のラッパーを使い、通常入口でのstatus/diff/log/show、限定したbranch、add、commitだけを許可します。commitはhookを無効化し、sandbox用のauthor/committer名を固定します。interactive shellから絶対パスの`/usr/bin/git`を直接使う方法は残るため、このラッパーは誤操作防止です。pushの実質的な防御は資格情報を渡さないこと、internal network、egress allowlistにあります。
+信頼される`secure-run`と`secure-shell`はイメージ生成時にroot所有で`/opt/secure-template`へ配置されます。VS CodeとCopilotはワークスペース内の同名ファイルを実行しません。PATH上の`git`も同じ信頼領域のラッパーを使い、status/diff/log/showと限定したbranchだけを許可します。`add`と`commit`はAgent入口で拒否します。interactive shellから絶対パスの`/usr/bin/git`を直接使う方法は残るため、ラッパーは誤操作防止層であり、人間とAgentのOSプロセスを識別する境界ではありません。pushの実質的な防御は資格情報を渡さないこと、internal network、egress allowlistです。
 
 実行可能ファイルの信頼境界は次のとおりです。`secure-run`とOS・Dev Container由来のシステムパスだけをコマンド検索対象にし、workspaceやサブモジュール配下の実行ファイルは絶対パスでもレビューなしに信頼しません。`/opt/secure-template`のランナーは再ビルド時にroot所有で再配置されるため、workspace内スクリプトを変更しただけでは実効設定は変わりません。
 
@@ -277,6 +277,11 @@ git remote add origin https://github.com/OWNER/my-project.git
 
 VS Codeの`Tasks: Run Task`から`Initialize project`を選び、プロジェクト名と任意の共有
 AgentリポジトリURLを入力します。URLを空欄にすると共有Agentは導入しません。
+初期化後、`Tasks: Run Task`から`Configure CODEOWNERS`を実行して
+GitHubユーザー（例: `@example-user`）または組織チーム（例: `@example-org/security-team`）
+を入力します。このタスクは[CODEOWNERS](.github/CODEOWNERS)のコメント化された
+`<code-owner>`ルールを置換し、有効な所有者ルールとして有効化します。
+Branch protectionで`Require review from Code Owners`を有効にする前に内容を確認してください。
 ホスト側ポートはVS Codeが競合を回避しながら自動割り当てします。
 `.git`がまだ存在しない場合でも初期化できますが、共有Agentを導入する場合は
 事前に`git init`してください。`git init`直後の未追跡ファイルは
@@ -287,6 +292,7 @@ AgentリポジトリURLを入力します。URLを空欄にすると共有Agent�
 
 ```sh
 npm run init-project -- --name my-project --shared-agent-url https://github.com/OWNER/shared-agent.git
+node scripts/configure-codeowners.mjs --owner @example-org/security-team
 ```
 
 `--shared-agent-url`は省略可能です。フロントエンドのローカルポートはVS Codeのポートビューで自動管理されるため、複数プロジェクトを同時に開く場合も固定ポートを設定する必要はありません。

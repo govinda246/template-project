@@ -25,8 +25,10 @@ submodules, credentials, Docker access, and network traffic.
 - Reject linked worktrees, whose `.git` file points outside the visible
   workspace.
 - Place a trusted Git policy ahead of `/usr/bin` in the sandbox PATH.
-- Permit normal review operations (`status`, `diff`, `log`, `show`), branch
-  listing, constrained `add`, and `commit` with an explicit message.
+- Permit normal review operations (`status`, `diff`, `log`, `show`) and branch
+  listing through the Agent-visible wrapper.
+- Reject `add` and `commit` through the Agent-visible wrapper. A human may use
+  the explicitly reviewed absolute `/usr/bin/git` workflow for a local commit.
 - Reject remote, configuration, submodule, history-rewriting, unrestricted
   branch/checkout, signing, author override, and global configuration options.
 - Set a descriptive sandbox author/committer identity and disable hooks,
@@ -37,14 +39,18 @@ submodules, credentials, Docker access, and network traffic.
 
 The Git policy is an accident-prevention layer, not a complete security
 boundary. An interactive shell can still invoke `/usr/bin/git` or another
-program. The primary controls remain no Git credentials, no Docker socket,
-non-root execution, namespace isolation, and the internal-only Docker
-network with an allowlisted egress proxy.
+program, and the OS cannot distinguish a human-initiated Agent terminal
+process from another process running as the same sandbox user. The primary
+controls remain no Git credentials, no Docker socket, non-root execution,
+namespace isolation, and the internal-only Docker network with an allowlisted
+egress proxy.
 
 ## Consequences
 
 - Human users can create persistent local commits without rebuilding the
   sandbox.
+- Agent-visible PATH-based Git operations cannot stage or commit unless the
+  Agent bypasses the trusted wrapper.
 - Arbitrary processes with sandbox access can still damage refs, objects,
   the index, reflogs, or Git history because those locations are writable.
 - The sandbox author name is descriptive and is not proof of identity.

@@ -17,6 +17,20 @@ import {
 } from './git-policy.mjs';
 
 const projectRoot = new URL('../', import.meta.url);
+const PROTECTED_PROJECT_PATHS = [
+  '.devcontainer',
+  '.github',
+  '.vscode',
+  'scripts',
+  '.gitattributes',
+  '.gitignore',
+  '.gitmodules',
+  'package.json',
+  'package-lock.json',
+  'tsconfig.json',
+  'vite.config.ts',
+  'vitest.config.ts',
+];
 
 test('trusted runners do not add shared Agent executables to PATH', async () => {
   for (const relativePath of ['scripts/secure-run', 'scripts/local-secure-run.sh']) {
@@ -97,6 +111,25 @@ test('Git metadata is writable while configuration and hooks stay protected', as
   }
 });
 
+test('trusted runners protect executable and package configuration inputs', async () => {
+  for (const relativePath of [
+    'scripts/secure-run',
+    'scripts/local-secure-run.sh',
+  ]) {
+    const source = await readFile(new URL(relativePath, projectRoot), 'utf8');
+    for (const protectedPath of PROTECTED_PROJECT_PATHS) {
+      assert.match(
+        source,
+        new RegExp(
+          `(?:^|\\s)${protectedPath.replaceAll('.', '\\.')}(?:\\s|$)`,
+          'u',
+        ),
+        `${relativePath} must protect ${protectedPath}`,
+      );
+    }
+  }
+});
+
 test('Dev Container does not auto-approve mutating Git operations', async () => {
   const devcontainer = JSON.parse(
     (await readFile(
@@ -118,7 +151,7 @@ test('Dev Container does not auto-approve mutating Git operations', async () => 
   }
 });
 
-test('trusted Git policy allows review, staging, and local commits only', () => {
+test('trusted Agent Git policy is review-only', () => {
   assert.deepEqual(prepareGitInvocation(['status', '--short']), [
     '--no-pager',
     'status',
@@ -131,17 +164,23 @@ test('trusted Git policy allows review, staging, and local commits only', () => 
     '--no-textconv',
     'src/main.ts',
   ]);
-  assert.deepEqual(prepareGitInvocation(['add', 'src/main.ts']), [
-    'add',
-    'src/main.ts',
+  assert.deepEqual(prepareGitInvocation(['log', '-p']), [
+    '--no-pager',
+    'log',
+    '--no-ext-diff',
+    '--no-textconv',
+    '-p',
   ]);
-  assert.deepEqual(prepareGitInvocation(['commit', '-m', 'test']), [
-    'commit',
-    '-m',
-    'test',
+  assert.deepEqual(prepareGitInvocation(['show', 'HEAD']), [
+    '--no-pager',
+    'show',
+    '--no-ext-diff',
+    '--no-textconv',
+    'HEAD',
   ]);
-
   for (const args of [
+    ['add', 'src/main.ts'],
+    ['commit', '-m', 'test'],
     ['push'],
     ['pull'],
     ['fetch'],

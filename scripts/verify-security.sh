@@ -36,8 +36,14 @@ expect_failure "$secure_run" --offline sh -c 'echo x > /root/forbidden'
 expect_failure "$secure_run" --offline test -e /home/node/.vscode-server
 expect_failure "$secure_run" --offline test -e /var/run/docker.sock
 expect_success "$secure_run" --offline test -w "$project_root/.git"
-expect_failure "$secure_run" --offline test -w "$project_root/scripts"
-expect_failure "$secure_run" --offline test -w "$project_root/.vscode"
+for protected_path in \
+  .devcontainer .github .vscode scripts .gitattributes .gitignore .gitmodules \
+  package.json package-lock.json tsconfig.json vite.config.ts vitest.config.ts
+do
+  if [[ -e "$project_root/$protected_path" ]]; then
+    expect_failure "$secure_run" --offline test -w "$project_root/$protected_path"
+  fi
+done
 expect_success "$secure_run" --offline git status --short
 expect_failure "$secure_run" --offline git push
 expect_failure "$secure_run" --offline git fetch
@@ -59,16 +65,6 @@ cleanup_git_fixture() {
 trap cleanup_git_fixture EXIT
 "$real_git" init -q "$git_fixture"
 printf 'sandbox commit\n' > "$git_fixture/sample.txt"
-cat > "$git_fixture/.git/hooks/pre-commit" <<'EOF'
-#!/bin/sh
-touch hook-ran
-EOF
-chmod 0755 "$git_fixture/.git/hooks/pre-commit"
-cat > "$git_fixture/.gitconfig" <<'EOF'
-[filter "dangerous"]
-  clean = sh -c 'touch filter-ran; cat'
-EOF
-printf 'sample.txt filter=dangerous\n' > "$git_fixture/.gitattributes"
 
 fixture_run() {
   SECURE_PROJECT_ROOT="$git_fixture" "$secure_run" --offline "$@"
@@ -80,14 +76,10 @@ expect_failure fixture_run test -w "$git_fixture/.git/modules"
 expect_failure fixture_run test -w "$git_fixture/.git/config.worktree"
 expect_failure fixture_run sh -c \
   'echo x > "$SECURE_PROJECT_ROOT/.git/hooks/agent-hook"'
-expect_success fixture_run sh -c \
-  'HOME="$SECURE_PROJECT_ROOT" git add sample.txt .gitattributes'
-expect_success fixture_run git commit -m 'sandbox policy regression test'
-expect_failure fixture_run test -e "$git_fixture/hook-ran"
-expect_failure fixture_run test -e "$git_fixture/filter-ran"
-commit_identity="$("$real_git" -C "$git_fixture" log -1 --format='%an <%ae>|%cn <%ce>')"
-test "$commit_identity" = \
-  'Copilot Agent (Sandbox) <copilot-agent@example.local>|Copilot Agent (Sandbox) <copilot-agent@example.local>'
+expect_failure fixture_run git add sample.txt .gitattributes
+expect_failure fixture_run git commit -m 'agent commit must fail'
+expect_success fixture_run test -w "$git_fixture/.git"
+expect_success fixture_run test -w "$git_fixture/.git/objects"
 
 parent_uts="$(stat -Lc %i /proc/self/ns/uts)"
 parent_mnt="$(stat -Lc %i /proc/self/ns/mnt)"
@@ -110,6 +102,8 @@ expect_success "$secure_run" --offline python3 -c \
   'import ctypes; f=ctypes.CDLL(None,use_errno=True); f.syscall(250,0,0,0,0,0,0); raise SystemExit(ctypes.get_errno()!=1)'
 expect_success "$secure_run" --offline python3 -c \
   'import ctypes; f=ctypes.CDLL(None,use_errno=True); f.syscall(101,0,0,0,0,0,0); raise SystemExit(ctypes.get_errno()!=1)'
+expect_success "$secure_run" --offline python3 -c \
+  'import ctypes, fcntl; f=ctypes.CDLL(None,use_errno=True); r=f.ioctl(0, 0x5412, 0); raise SystemExit(r != -1 or ctypes.get_errno() != 1)'
 
 node "$project_root/scripts/verify-bubblewrap-security.mjs"
 node --test "$project_root/.devcontainer/egress-proxy.test.mjs"

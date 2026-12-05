@@ -50,9 +50,7 @@
         "chat.tools.terminal.autoApprove": {
           "git --no-pager status --short": true,
           "git --no-pager diff --no-ext-diff --no-textconv": true,
-          "git --no-pager diff --no-ext-diff --no-textconv --check": true,
-          "git --no-pager diff --no-ext-diff --no-textconv --stat": true,
-          "git --no-pager diff --no-ext-diff --no-textconv --cached": true
+          "git --no-pager diff --no-ext-diff --no-textconv --check": true
         },
         "chat.tools.urls.autoApprove": {},
         "chat.agent.sandbox.enabled": "on",

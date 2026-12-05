@@ -65,43 +65,6 @@ function validateBranch(args) {
   }
 }
 
-function validateAdd(args) {
-  const allowedOptions = new Set(['--', '-A', '--all', '-u', '--update', '-n', '--dry-run']);
-  let pathspecStarted = false;
-  for (const argument of args) {
-    if (argument === '--') {
-      pathspecStarted = true;
-      continue;
-    }
-    if (!pathspecStarted && argument.startsWith('-') && !allowedOptions.has(argument)) {
-      reject(`add option '${argument}' is not permitted`);
-    }
-  }
-}
-
-function validateCommit(args) {
-  let hasMessage = false;
-  for (let index = 0; index < args.length; index += 1) {
-    const argument = args[index];
-    if (argument === '-m') {
-      if (index + 1 >= args.length) {
-        reject('commit -m requires a message');
-      }
-      hasMessage = true;
-      index += 1;
-      continue;
-    }
-    if (argument.startsWith('--message=')) {
-      hasMessage = true;
-      continue;
-    }
-    reject(`commit option '${argument}' is not permitted`);
-  }
-  if (!hasMessage) {
-    reject('commit requires an explicit -m or --message value');
-  }
-}
-
 export function prepareGitInvocation(input) {
   const args = [...input];
   while (args[0] === '--no-pager') {
@@ -120,20 +83,19 @@ export function prepareGitInvocation(input) {
 
   switch (subcommand) {
     case 'status':
+      return ['--no-pager', 'status', ...options];
     case 'log':
     case 'show':
-      return ['--no-pager', ...args];
+      return ['--no-pager', subcommand, '--no-ext-diff', '--no-textconv', ...options];
     case 'branch':
       validateBranch(options);
       return ['--no-pager', ...args];
     case 'diff':
       return ['--no-pager', 'diff', '--no-ext-diff', '--no-textconv', ...options];
     case 'add':
-      validateAdd(options);
-      return args;
+      reject('add is not permitted by the Agent Git policy; use the explicitly trusted human workflow');
     case 'commit':
-      validateCommit(options);
-      return args;
+      reject('commit is not permitted by the Agent Git policy; use the explicitly trusted human workflow');
     default:
       reject(`subcommand '${subcommand}' is not permitted`);
   }

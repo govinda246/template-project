@@ -112,7 +112,7 @@ async function createSharedRepositoryFixture() {
 }
 
 function git(root, args) {
-  const result = spawnSync('git', args, {
+  const result = spawnSync('/usr/bin/git', args, {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -180,4 +180,17 @@ test('Initialize project task forwards the optional shared Agent URL', async () 
     '--shared-agent-url',
     '${input:sharedAgentRepository}',
   ]);
+
+  const codeowners = tasks.tasks.find(({ label }) => label === 'Configure CODEOWNERS');
+  assert.deepEqual(codeowners.args, [
+    'scripts/configure-codeowners.mjs',
+    '--owner',
+    '${input:codeOwner}',
+  ]);
+  assert.equal(
+    tasks.inputs.some(
+      ({ id, type }) => id === 'codeOwner' && type === 'promptString',
+    ),
+    true,
+  );
 });

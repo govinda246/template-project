@@ -12,7 +12,7 @@ import {
 import { loadSharedAgentPolicy } from './verify-shared-agent.mjs';
 
 function git(root, args) {
-  const result = spawnSync('git', args, {
+  const result = spawnSync('/usr/bin/git', args, {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],

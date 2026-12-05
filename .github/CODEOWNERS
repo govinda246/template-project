@@ -1,0 +1,24 @@
+# This repository is a template. Replace <code-owner> with your GitHub user
+# or organization team before enabling "Require review from Code Owners".
+# All rules stay commented until a project-specific owner is configured.
+
+# Security and Agent guardrails
+# /.github/ <code-owner>
+# /.devcontainer/ <code-owner>
+# /.vscode/ <code-owner>
+# /scripts/ <code-owner>
+
+# Executable dependency and toolchain configuration
+# /.gitattributes <code-owner>
+# /.gitignore <code-owner>
+# /.gitmodules <code-owner>
+# /package.json <code-owner>
+# /package-lock.json <code-owner>
+# /tsconfig.json <code-owner>
+# /vite.config.ts <code-owner>
+# /vitest.config.ts <code-owner>
+
+# Security decisions and public security claims
+# /docs/adr/ <code-owner>
+# /docs/security-details.html <code-owner>
+

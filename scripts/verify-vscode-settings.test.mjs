@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { verifyEffectiveSettings } from './verify-vscode-settings.mjs';
+import {
+  verifyCommonSettings,
+  verifyEffectiveSettings,
+  verifyWorkspaceSettings,
+} from './verify-vscode-settings.mjs';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
 function remoteSettings() {
   return {
@@ -44,6 +51,10 @@ function remoteSettings() {
             'github.gallerycdn.vsassets.io',
             'dbaeumer.gallerycdn.vsassets.io',
             'esbenp.gallerycdn.vsassets.io',
+            'dbaeumer.gallery.vsassets.io',
+            'esbenp.gallery.vsassets.io',
+            'ms-ceintl.gallerycdn.vsassets.io',
+            'ms-ceintl.gallery.vsassets.io',
             'api.individual.githubcopilot.com',
             'api.githubcopilot.com',
             'copilot-proxy.githubusercontent.com',
@@ -53,6 +64,15 @@ function remoteSettings() {
           'chat.agent.sandbox.credentials.authenticategit': false,
           'chat.agent.sandbox.credentials.authenticategh': false,
           'chat.agent.sandbox.allowUnsandboxedCommands': false,
+          'chat.agent.sandbox.mcpServers': true,
+          'chat.agent.sandbox.lspServers': true,
+          'chat.agentFilesLocations': {
+            '.github/agents': true,
+            '.github/shared/agents': true,
+          },
+          'chat.agentSkillsLocations': {
+            '.github/shared/skills': true,
+          },
           'chat.sessionSync.enabled': false,
           'terminal.integrated.defaultProfile.linux': 'Secure shell',
           'terminal.integrated.profiles.linux': {
@@ -73,6 +93,61 @@ function remoteSettings() {
 
 test('accepts secure effective Dev Container settings', () => {
   assert.doesNotThrow(() => verifyEffectiveSettings(remoteSettings(), {}));
+  assert.doesNotThrow(() =>
+    verifyCommonSettings(
+      remoteSettings().customizations.vscode.settings,
+      'test',
+    ),
+  );
+});
+
+test('rejects divergent source settings before merge', () => {
+  const divergent = remoteSettings().customizations.vscode.settings;
+  divergent['chat.tools.terminal.autoApprove'] = {
+    'git --no-pager status --short': true,
+    'git --no-pager diff --no-ext-diff --no-textconv': true,
+    'git --no-pager diff --no-ext-diff --no-textconv --check': true,
+    'git --no-pager diff --no-ext-diff --no-textconv --stat': true,
+  };
+  assert.throws(
+    () => verifyCommonSettings(divergent, 'test'),
+    /terminal\.autoApprove/,
+  );
+});
+
+test('repository egress and Agent allowlists stay identical', async () => {
+  await assert.doesNotReject(
+    verifyWorkspaceSettings(
+      path.resolve(new URL('..', import.meta.url).pathname),
+    ),
+  );
+});
+
+test('rejects an egress allowlist drift from Agent settings', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-policy-'));
+  try {
+    await mkdir(path.join(root, '.devcontainer'), { recursive: true });
+    await mkdir(path.join(root, '.vscode'), { recursive: true });
+    const repositoryRoot = path.resolve(new URL('..', import.meta.url).pathname);
+    await writeFile(
+      path.join(root, '.devcontainer/devcontainer.json'),
+      await readFile(path.join(repositoryRoot, '.devcontainer/devcontainer.json')),
+    );
+    await writeFile(
+      path.join(root, '.vscode/settings.json'),
+      await readFile(path.join(repositoryRoot, '.vscode/settings.json')),
+    );
+    await writeFile(
+      path.join(root, '.devcontainer/egress-allowlist.txt'),
+      'registry.npmjs.org\nunreviewed.example.com\n',
+    );
+    await assert.rejects(
+      verifyWorkspaceSettings(root),
+      /allowlists must match exactly/,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test('rejects workspace overrides that weaken approval, network, or edit boundaries', () => {

@@ -5,7 +5,7 @@ set -euo pipefail
 # Network access is denied by default; online access must be explicitly requested.
 
 if [[ $# -lt 2 || ${1:-} != "--project-path" ]]; then
-  echo "usage: local-secure-run.sh --project-path PATH [--online] COMMAND [ARG...]" >&2
+  echo "usage: local-secure-run.sh --project-path PATH [--offline|--online] COMMAND [ARG...]" >&2
   exit 64
 fi
 
@@ -119,7 +119,21 @@ args+=(
   --ro-bind "$policy_dir/git-policy.mjs" /secure-template/git-policy.mjs
 )
 
-for path in .devcontainer .github .vscode scripts; do
+readonly_project_paths=(
+  .devcontainer
+  .github
+  .vscode
+  scripts
+  .gitattributes
+  .gitignore
+  .gitmodules
+  package.json
+  package-lock.json
+  tsconfig.json
+  vite.config.ts
+  vitest.config.ts
+)
+for path in "${readonly_project_paths[@]}"; do
   source_path="$project_root/$path"
   if [[ -e "$source_path" ]]; then
     args+=(--ro-bind "$source_path" "/workspace/$path")

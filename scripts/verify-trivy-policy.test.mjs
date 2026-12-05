@@ -14,7 +14,7 @@ function step(name) {
   return workflow.slice(start, end === -1 ? workflow.length : end);
 }
 
-test('all Trivy action calls use the latest CLI release', () => {
+test('all Trivy action calls pin the reviewed CLI release', () => {
   const actionCalls = workflow.match(
     /uses: aquasecurity\/trivy-action@[^\n]+\n/g,
   ) ?? [];
@@ -29,8 +29,8 @@ test('all Trivy action calls use the latest CLI release', () => {
   for (const block of trivyBlocks) {
     assert.match(
       block,
-      /\n          version: latest(?:\n|$)/,
-      'Trivy action call must explicitly use latest',
+      /\n          version: 0\.76\.2(?:\n|$)/,
+      'Trivy action call must explicitly pin the reviewed version',
     );
   }
 });
