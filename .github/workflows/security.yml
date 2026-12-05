@@ -124,6 +124,8 @@ jobs:
           format: table
           output: trivy-fixable-dependencies.txt
       - name: Block fixable Dev Container vulnerabilities
+        id: fixable-devcontainer
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.77.0
@@ -135,6 +137,14 @@ jobs:
           exit-code: "1"
           format: table
           output: trivy-fixable-devcontainer.txt
+      - name: Show fixable Dev Container vulnerabilities
+        if: ${{ always() && hashFiles('trivy-fixable-devcontainer.txt') != '' }}
+        run: cat trivy-fixable-devcontainer.txt
+      - name: Enforce fixable Dev Container vulnerability policy
+        if: ${{ steps.fixable-devcontainer.outcome == 'failure' }}
+        run: |
+          echo "Fixable HIGH/CRITICAL Dev Container vulnerabilities remain." >&2
+          exit 1
       - name: Upload Trivy reports
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
