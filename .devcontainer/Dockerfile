@@ -31,11 +31,11 @@ RUN apt-get update \
         --ignore-scripts \
         --package-lock=false \
         brace-expansion@5.0.11 \
-        cross-spawn@7.1.0 \
+        cross-spawn@7.1.1 \
         tar@8.0.2 \
         undici@6.29.1 \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/brace-expansion/package.json').version")" = "5.0.11" \
-    && test "$(node -p "require('/tmp/npm-security-patches/node_modules/cross-spawn/package.json').version")" = "7.1.0" \
+    && test "$(node -p "require('/tmp/npm-security-patches/node_modules/cross-spawn/package.json').version")" = "7.1.1" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/tar/package.json').version")" = "8.0.2" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/undici/package.json').version")" = "6.29.1" \
     && npm_executable="$(readlink -f "$(command -v npm)")" \
@@ -63,7 +63,7 @@ RUN apt-get update \
     && ! find /usr/local \
         -type f \
         -path '*/cross-spawn/package.json' \
-        -exec grep -l '"version": "7.0.6"' {} + \
+        -exec grep -l '"version": "7.1.0"' {} + \
         | grep -q . \
     && ! find /usr/local \
         -type f \

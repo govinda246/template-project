@@ -9,7 +9,7 @@ const dockerfile = await readFile(
 
 for (const [name, version] of [
   ['brace-expansion', '5.0.11'],
-  ['cross-spawn', '7.1.0'],
+  ['cross-spawn', '7.1.1'],
   ['tar', '8.0.2'],
   ['undici', '6.29.1'],
 ]) {
