@@ -18,7 +18,7 @@
     "quality": "node scripts/verify-code-quality.mjs"
   },
   "dependencies": {
-    "phaser": "4.2.1"
+    "phaser": "4.3.0"
   },
   "devDependencies": {
     "typescript": "7.0.2",
