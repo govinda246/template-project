@@ -72,7 +72,7 @@ jobs:
           output: trivy-repository-security.sarif
       - name: Upload Trivy SARIF to Code Scanning
         if: ${{ always() && hashFiles('trivy-repository-security.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@2c6d525faa37685eb8a677b041e49725dd8d44cb # main
+        uses: github/codeql-action/upload-sarif@ae92842b0e1a71cb1096410484456aebdbfe6541 # main
         with:
           sarif_file: trivy-repository-security.sarif
       - name: Generate dependency vulnerability report
