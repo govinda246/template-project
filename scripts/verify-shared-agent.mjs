@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const SUBMODULE_PATH = '.github/shared';
 const APPROVED_URL = 'https://github.com/govinda246/shared-agent.git';
-const APPROVED_COMMIT = '2ba106fe256167f822b4f27da9ce865fca2fe33c';
+const APPROVED_COMMIT = '8b149bf195b2e70a36c949b405145470f816e1e6';
 const REAL_GIT = '/usr/bin/git';
 const REQUIRED_FILES = [
   'copilot-instructions.md',
@@ -28,12 +28,13 @@ const REQUIRED_HOOKS = new Map([
   ['before_verify', ['verification-context', 'optional']],
   ['after_verify', ['verification-review', 'required']],
 ]);
+// 4番目は許可するtools。レビューと検証の役割には編集toolを持たせない。
 const REQUIRED_AGENT_POLICIES = new Map([
   ['conductor', ['Claude Sonnet 5.6', 'preferred', 'true']],
-  ['implementer', ['MAI Code 2 Flash', 'required', 'false']],
-  ['verifier', ['MAI Code 2 Flash', 'required', 'false']],
-  ['architect', ['MAI Code 2', 'required', 'false']],
-  ['reviewer', ['MAI Code 2', 'required', 'false']],
+  ['implementer', ['Claude Sonnet 5.6', 'required', 'false']],
+  ['verifier', ['Claude Sonnet 5.6', 'required', 'false', "['read', 'search', 'execute']"]],
+  ['architect', ['Claude Sonnet 5.6', 'required', 'false', "['read', 'search']"]],
+  ['reviewer', ['Claude Sonnet 5.6', 'required', 'false', "['read', 'search', 'execute']"]],
 ]);
 const FORBIDDEN_PATTERNS = [
   /chat\.tools\..*autoApprove["']?\s*[:=]\s*true/iu,
@@ -231,7 +232,7 @@ async function verifyAgentHarness(sharedRoot) {
     }
   }
 
-  for (const [name, [model, modelPolicy, userInvocable]] of REQUIRED_AGENT_POLICIES) {
+  for (const [name, [model, modelPolicy, userInvocable, tools]] of REQUIRED_AGENT_POLICIES) {
     const relativePath = `agents/${name}.agent.md`;
     const contents = await readFile(path.join(sharedRoot, relativePath), 'utf8');
     const frontmatter = parseFrontmatter(contents, relativePath);
@@ -240,6 +241,7 @@ async function verifyAgentHarness(sharedRoot) {
       ['model', model],
       ['model-policy', modelPolicy],
       ['user-invocable', userInvocable],
+      ...(tools ? [['tools', tools]] : []),
     ]);
     for (const [key, value] of expected) {
       if (frontmatter.get(key) !== value) {

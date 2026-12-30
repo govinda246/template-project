@@ -38,10 +38,13 @@ expect_failure "$secure_run" --offline node -e \
 expect_failure "$secure_run" --offline sh -c 'echo x > /root/forbidden'
 expect_failure "$secure_run" --offline test -e /home/node/.vscode-server
 expect_failure "$secure_run" --offline test -e /var/run/docker.sock
+# test -wは読み取り専用mountを反映しない実装があるため、実際に書き込んで確認する。
+can_write='touch "$1/.agent-write-test" && rm "$1/.agent-write-test"'
+
 expect_success "$secure_run" --offline test -e "$project_root/.git"
-expect_failure "$secure_run" --offline test -w "$project_root/.git"
-expect_failure "$secure_run" --offline test -w "$project_root"
-expect_failure "$secure_run" --offline test -w "$project_root/node_modules"
+for readonly_target in "$project_root/.git" "$project_root" "$project_root/node_modules"; do
+  expect_failure "$secure_run" --offline sh -c "$can_write" sh "$readonly_target"
+done
 for protected_path in \
   .devcontainer .github .vscode scripts .gitattributes .gitignore .gitmodules \
   package.json package-lock.json tsconfig.json vite.config.ts vitest.config.ts
@@ -104,9 +107,9 @@ do
 done
 expect_failure fixture_run git add sample.txt
 expect_failure fixture_run git commit -m 'agent commit must fail'
-expect_failure fixture_run test -w "$git_fixture/.git/objects"
-expect_success fixture_write_run test -w "$git_fixture/.git"
-expect_success fixture_write_run test -w "$git_fixture/.git/objects"
+expect_failure fixture_run sh -c "$can_write" sh "$git_fixture/.git/objects"
+expect_success fixture_write_run sh -c "$can_write" sh "$git_fixture/.git"
+expect_success fixture_write_run sh -c "$can_write" sh "$git_fixture/.git/objects"
 
 # 対話シェルのnpm ciは、bind mountされたnode_modulesの中身を入れ替えられる必要がある。
 printf '{"name":"fixture","version":"1.0.0"}\n' > "$git_fixture/package.json"

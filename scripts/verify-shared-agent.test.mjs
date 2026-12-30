@@ -98,22 +98,24 @@ hooks:
       description: test
 `,
   );
-  for (const [name, model, userInvocable, policy = 'required'] of [
-    ['conductor', 'Claude Sonnet 5.6', true, 'preferred'],
-    ['implementer', 'MAI Code 2 Flash', false],
-    ['verifier', 'MAI Code 2 Flash', false],
-    ['architect', 'MAI Code 2', false],
-    ['reviewer', 'MAI Code 2', false],
+  const readOnly = "['read', 'search']";
+  const runner = "['read', 'search', 'execute']";
+  for (const [name, userInvocable, policy = 'required', tools] of [
+    ['conductor', true, 'preferred'],
+    ['implementer', false],
+    ['verifier', false, 'required', runner],
+    ['architect', false, 'required', readOnly],
+    ['reviewer', false, 'required', runner],
   ]) {
     await writeFile(
       path.join(shared, 'agents', `${name}.agent.md`),
       `---
 name: ${name}
 description: test
-model: ${model}
+model: Claude Sonnet 5.6
 model-policy: ${policy}
 user-invocable: ${userInvocable}
----
+${tools ? `tools: ${tools}\n` : ''}---
 
 test
 `,
@@ -291,6 +293,32 @@ test('rejects tracked content that differs from the pinned commit', async () => 
   await assert.rejects(
     verifyCheckedOutContract(root, { commit }),
     /differs from the pinned commit: copilot-instructions\.md|copilot-instructions\.md is required/,
+  );
+});
+
+test('rejects a review agent that regains edit tools', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'shared-agent-tools-'));
+  const shared = path.join(root, '.github/shared');
+  await mkdir(path.join(shared, 'agents'), { recursive: true });
+  await mkdir(path.join(shared, 'skills'), { recursive: true });
+  await mkdir(path.join(shared, 'bin'), { recursive: true });
+  await writeFile(path.join(shared, 'copilot-instructions.md'), 'Shared\n');
+  await writeValidAgentHarness(shared);
+  const verifier = path.join(shared, 'agents/verifier.agent.md');
+  await writeFile(
+    verifier,
+    (await readFile(verifier, 'utf8')).replace("'execute']", "'execute', 'edit']"),
+  );
+  git(shared, ['init', '-b', 'main']);
+  git(shared, ['config', 'user.email', 'test@example.com']);
+  git(shared, ['config', 'user.name', 'Test']);
+  git(shared, ['add', '.']);
+  git(shared, ['commit', '-m', 'Widen tools']);
+  const commit = git(shared, ['rev-parse', 'HEAD']);
+
+  await assert.rejects(
+    verifyCheckedOutContract(root, { commit }),
+    /verifier\.agent\.md must set tools/,
   );
 });
 

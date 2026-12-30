@@ -14,12 +14,16 @@ frontmatterへ `model` と `model-policy` を設定します。
 
 最終確認日: 2026-12-30
 
-| 役割 | 既定モデル | policy | 変更時の判断基準 |
-| --- | --- | --- | --- |
-| Direct / `conductor` | Claude Sonnet 5.6 | `preferred` | 要件解釈、工程判断、複数ファイルの設計・調査 |
-| `implementer` | MAI Code 2 Flash | `required` | 承認済み仕様に基づく範囲限定の実装 |
-| `verifier` | MAI Code 2 Flash | `required` | テスト、build、証拠収集、仕様対応の確認 |
-| `architect` / `reviewer` | MAI Code 2 | `required` | 高リスク変更の設計判断と独立レビュー |
+| 役割 | 既定モデル | policy | tools | 変更時の判断基準 |
+| --- | --- | --- | --- | --- |
+| Direct / `conductor` | Claude Sonnet 5.6 | `preferred` | 制限なし | 要件解釈、工程判断、複数ファイルの設計・調査 |
+| `implementer` | Claude Sonnet 5.6 | `required` | 制限なし | 承認済み仕様に基づく範囲限定の実装 |
+| `verifier` | Claude Sonnet 5.6 | `required` | read、search、execute | テスト、build、証拠収集、仕様対応の確認 |
+| `architect` | Claude Sonnet 5.6 | `required` | read、search | 高リスク変更の設計判断 |
+| `reviewer` | Claude Sonnet 5.6 | `required` | read、search、execute | 高リスク変更の独立レビュー |
+
+方針は、クレジット消費より誤りの少なさを優先することです。約1か月の利用で、
+MAI Code 2とMAI Code 2 Flashはゲーム制作に向かないと判断しました（利用者の評価）。
 
 仕様が未確定、失敗の影響が大きい、2回以内の再試行で解決しない場合は、
 軽量モデルを直接使い続けず、Direct / Conductorまたは独立レビューを担う
@@ -34,8 +38,9 @@ frontmatterへ `model` と `model-policy` を設定します。
 代替はエラーにならないため、実際のモデルを代表タスクで確認してください。
 テンプレートを別の契約環境へ配布する場合は、利用可能モデルを先に確認してください。
 
-`implementer` と `reviewer` はどちらもMAI Code系のため、同じ見落としを
-しやすい可能性があります。重大な変更では人のレビューを追加してください。
+`implementer` と `reviewer` は同じモデルのため、同じ見落としをする可能性が
+あります。重大な変更では人のレビューを追加してください。`tools` の制限は編集
+ツールを外すもので、`execute` を使ったファイル書き換えは防げません。
 
 `verify-shared-agent.mjs` はfrontmatterの指定値と、サブモジュールの内容が固定commitと
 一致することを検査します。モデルが利用可能かどうか、実際に選ばれたかどうかは
@@ -74,5 +79,6 @@ frontmatterへ `model` と `model-policy` を設定します。
 
 | 日付 | 変更者 | 変更内容 | 理由 |
 | --- | --- | --- | --- |
+| 2026-12-30 | 人間（Agentが変更案を作成） | 全Agentを Claude Sonnet 5.6 へ変更し、`verifier` / `architect` / `reviewer` の `tools` を制限 | MAI Code系はゲーム制作で誤りが多かった。レビューは同じモデルになるため、重大な変更は人が確認する |
 | 2026-12-30 | 人間（Agentが変更案を作成） | `conductor` を Claude Sonnet 5.6（`preferred`）へ変更 | 工程とリスクの判断の誤りを減らし、窓口の停止を避ける。品質とコストは未計測 |
 | 2026-11-23 | 人間 | 初版。Direct/設計をMAI Code 2、まとまった実装/検証をMAI Code 2 Flashとし、共有Agentへ `model-policy: required` を適用。Agent名から `game-` を除去し、`conductor` のみをユーザー選択可能に変更 | 複数人でも同じ既定モデルと委任経路を再現し、利用者の選択対象を単一窓口にする |

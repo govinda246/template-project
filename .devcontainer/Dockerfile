@@ -32,10 +32,12 @@ RUN apt-get update \
         --package-lock=false \
         brace-expansion@5.0.11 \
         cross-spawn@7.1.1 \
+        http-cache-semantics@4.3.0 \
         tar@8.0.2 \
         undici@6.29.1 \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/brace-expansion/package.json').version")" = "5.0.11" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/cross-spawn/package.json').version")" = "7.1.1" \
+    && test "$(node -p "require('/tmp/npm-security-patches/node_modules/http-cache-semantics/package.json').version")" = "4.3.0" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/tar/package.json').version")" = "8.0.2" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/undici/package.json').version")" = "6.29.1" \
     && npm_executable="$(readlink -f "$(command -v npm)")" \
@@ -45,6 +47,7 @@ RUN apt-get update \
     && rm -rf \
         "$npm_root/node_modules/brace-expansion" \
         "$npm_root/node_modules/cross-spawn" \
+        "$npm_root/node_modules/http-cache-semantics" \
         "$npm_root/node_modules/tar" \
         "$npm_root/node_modules/undici" \
     && cp -a \
@@ -58,8 +61,18 @@ RUN apt-get update \
     && find /usr/local \
         -mindepth 2 \
         -type d \
+        -name http-cache-semantics \
+        -exec cp -a /tmp/npm-security-patches/node_modules/http-cache-semantics/. {} \; \
+    && find /usr/local \
+        -mindepth 2 \
+        -type d \
         -name tar \
         -exec cp -a /tmp/npm-security-patches/node_modules/tar/. {} \; \
+    && ! find /usr/local \
+        -type f \
+        -path '*/http-cache-semantics/package.json' \
+        -exec grep -L '"version": "4.3.0"' {} + \
+        | grep -q . \
     && ! find /usr/local \
         -type f \
         -path '*/cross-spawn/package.json' \
