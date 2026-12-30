@@ -2,13 +2,9 @@
 
 ## 目的
 
-このファイルは、共有Agentで指定するモデルの現在の既定方針と、
-変更履歴を記録する場所です。複数人が同一プロジェクトで作業しても
-モデル経路が個人設定によって変わらないよう、`.github/shared/agents/` の
-frontmatterへ `model` と `model-policy` を設定します。
-
-この文書は設定の正本と変更記録を担い、実際の強制は共有Agentのfrontmatterで
-行います。個人のモデルピッカーによる暗黙の上書きを既定にはしません。
+このファイルは、共有Agentのモデル運用方針と変更履歴を記録します。
+共有Agentのfrontmatterでは `model` と `model-policy` を省略し、
+セッションで選択されたモデルを使う方針です。
 
 ## 現在の既定
 
@@ -17,11 +13,11 @@ frontmatterへ `model` と `model-policy` を設定します。
 | 役割 | 既定モデル | policy | tools | 変更時の判断基準 |
 | --- | --- | --- | --- | --- |
 | Direct | セッションで選択 | — | — | 要件解釈、直接作業 |
-| `conductor` | Copilot Fusion (`fusion`) | `preferred` | 制限なし | 要件解釈、工程判断、複数ファイルの設計・調査 |
-| `implementer` | Copilot Fusion (`fusion`) | `required` | 制限なし | 承認済み仕様に基づく範囲限定の実装 |
-| `verifier` | Copilot Fusion (`fusion`) | `required` | read、search、execute | テスト、build、証拠収集、仕様対応の確認 |
-| `architect` | Copilot Fusion (`fusion`) | `required` | read、search | 高リスク変更の設計判断 |
-| `reviewer` | Copilot Fusion (`fusion`) | `required` | read、search、execute | 高リスク変更の独立レビュー |
+| `conductor` | 指定なし | 指定なし | 制限なし | 要件解釈、工程判断、複数ファイルの設計・調査 |
+| `implementer` | 指定なし | 指定なし | 制限なし | 承認済み仕様に基づく範囲限定の実装 |
+| `verifier` | 指定なし | 指定なし | read、search、execute | テスト、build、証拠収集、仕様対応の確認 |
+| `architect` | 指定なし | 指定なし | read、search | 高リスク変更の設計判断 |
+| `reviewer` | 指定なし | 指定なし | read、search、execute | 高リスク変更の独立レビュー |
 
 品質を維持しつつSonnet 5.6のクレジット消費を抑えるため、Fusionを試行します。
 約1か月の利用で、MAI Code 2とMAI Code 2 Flashはゲーム制作に向かないと判断しました
@@ -31,36 +27,27 @@ frontmatterへ `model` と `model-policy` を設定します。
 軽量モデルを直接使い続けず、Direct / Conductorまたは独立レビューを担う
 モデルへ引き上げます。
 
-## `required` の実際の挙動
+## モデル選択の確認
 
-`model-policy` の省略時は `preferred` で、指定モデルが使えない場合は親セッションの
-モデルへ代替します。`required` は代替しないため、モデルの提供終了、契約プラン、
-組織ポリシーで指定モデルが使えない環境では、そのAgentは動作しません。
-唯一の窓口である `conductor` は、経路全体が止まらないよう `preferred` にします。
-代替はエラーにならないため、実際のモデルを代表タスクで確認してください。
-テンプレートを別の契約環境へ配布する場合は、利用可能モデルを先に確認してください。
+Fusionを使う場合はセッションで選択します。Agentのモデルはホストや子Agentの設定に
+影響されることがあり、同じ経路になる保証はありません。Fusionを選択した代表タスクで
+Conductorと子Agentの実際のモデル・経路をログで確認してください。設定変更後は
+読み込まれたAgent定義が最新であることも確認します。
 
-`implementer` と `reviewer` は同じFusion経路を指定するため、独立した判断を
-保証できません。重大な変更では人のレビューを追加してください。`tools` の制限は編集
+`implementer` と `reviewer` の独立した判断は保証できません。重大な変更では
+人のレビューを追加してください。`tools` の制限は編集
 ツールを外すもので、`execute` を使ったファイル書き換えは防げません。
 
-`verify-shared-agent.mjs` はfrontmatterの指定値と、サブモジュールの内容が固定commitと
-一致することを検査します。モデルが利用可能かどうか、実際に選ばれたかどうかは
-検査しません。`fusion` は手元のSDKでCopilot FusionのセッションモデルIDとして
-記載されていますが、Agentのfrontmatterと子Agentで利用できるかは未確認です。
-代表タスクでAgentの起動と実際の経路を確認してください。
+`verify-shared-agent.mjs` はモデル指定がないことと、サブモジュールの内容が
+固定commitと一致することを検査します。実際に選ばれたモデルは検査しません。
+Fusionを子Agentが継承するかは未確認です。
 
 ## 変更方法
 
 1. 変更前のモデルと変更後のモデルを決める。
 2. 変更理由、期待する品質・コスト効果、試行期間を記録する。
-3. `.github/shared/agents/` の対象Agentで `model` と `model-policy` を更新する。
-4. 代表タスクで実際に選ばれたモデルと結果を確認する。
-5. 変更を維持する場合は「変更履歴」と「現在の既定」を更新する。
-
-`required` は指定されたモデル経路を要求する設定です。別の運用を採用する場合は、
-対象Agentの `model-policy` を意図的に変更または解除し、理由、適用期間、
-解除条件を変更履歴へ記録します。
+3. セッションでモデルを選び、代表タスクで実際のモデルと結果を確認する。
+4. 共有Agentの方針自体を変える場合は、検証器と文書も合わせて更新する。
 
 カスタムAgentとしてユーザーが選択できるのは `conductor` だけです。
 `implementer`、`verifier`、`architect`、`reviewer` は
@@ -82,6 +69,7 @@ frontmatterへ `model` と `model-policy` を設定します。
 
 | 日付 | 変更者 | 変更内容 | 理由 |
 | --- | --- | --- | --- |
+| 2026-12-30 | 人間 | 全Agentの `model` と `model-policy` を省略 | セッションのモデル選択を利用する。Fusionの子Agentへの継承と品質・コストは実測が必要 |
 | 今回 | 人間（Agentが変更案を作成） | 全Agentの指定を Copilot Fusion (`fusion`) に変更。policyとtoolsは維持 | Sonnet 5.6の消費を抑える試行。代表タスクで品質・コストとAgentの利用可否を確認するまで継続し、利用不能または品質不足なら再検討する |
 | 2026-12-30 | 人間（Agentが変更案を作成） | 全Agentを Claude Sonnet 5.6 へ変更し、`verifier` / `architect` / `reviewer` の `tools` を制限 | MAI Code系はゲーム制作で誤りが多かった。レビューは同じモデルになるため、重大な変更は人が確認する |
 | 2026-12-30 | 人間（Agentが変更案を作成） | `conductor` を Claude Sonnet 5.6（`preferred`）へ変更 | 工程とリスクの判断の誤りを減らし、窓口の停止を避ける。品質とコストは未計測 |

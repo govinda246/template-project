@@ -100,20 +100,18 @@ hooks:
   );
   const readOnly = "['read', 'search']";
   const runner = "['read', 'search', 'execute']";
-  for (const [name, userInvocable, policy = 'required', tools] of [
-    ['conductor', true, 'preferred'],
+  for (const [name, userInvocable, tools] of [
+    ['conductor', true],
     ['implementer', false],
-    ['verifier', false, 'required', runner],
-    ['architect', false, 'required', readOnly],
-    ['reviewer', false, 'required', runner],
+    ['verifier', false, runner],
+    ['architect', false, readOnly.replaceAll("'", '"')],
+    ['reviewer', false, runner],
   ]) {
     await writeFile(
       path.join(shared, 'agents', `${name}.agent.md`),
       `---
 name: ${name}
 description: test
-model: fusion
-model-policy: ${policy}
 user-invocable: ${userInvocable}
 ${tools ? `tools: ${tools}\n` : ''}---
 
@@ -322,7 +320,7 @@ test('rejects a review agent that regains edit tools', async () => {
   );
 });
 
-test('rejects an agent that still specifies Sonnet', async () => {
+test('rejects agent model and model-policy overrides', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'shared-agent-model-'));
   const shared = path.join(root, '.github/shared');
   await mkdir(path.join(shared, 'agents'), { recursive: true });
@@ -331,21 +329,20 @@ test('rejects an agent that still specifies Sonnet', async () => {
   await writeFile(path.join(shared, 'copilot-instructions.md'), 'Shared\n');
   await writeValidAgentHarness(shared);
   const implementer = path.join(shared, 'agents/implementer.agent.md');
-  await writeFile(
-    implementer,
-    (await readFile(implementer, 'utf8')).replace('model: fusion', 'model: Claude Sonnet 5.6'),
-  );
   git(shared, ['init', '-b', 'main']);
   git(shared, ['config', 'user.email', 'test@example.com']);
   git(shared, ['config', 'user.name', 'Test']);
-  git(shared, ['add', '.']);
-  git(shared, ['commit', '-m', 'Incorrect model']);
-  const commit = git(shared, ['rev-parse', 'HEAD']);
-
-  await assert.rejects(
-    verifyCheckedOutContract(root, { commit }),
-    /implementer\.agent\.md must set model: fusion/,
-  );
+  const original = await readFile(implementer, 'utf8');
+  for (const key of ['model', 'model-policy']) {
+    await writeFile(implementer, original.replace('user-invocable:', `${key}: required\nuser-invocable:`));
+    git(shared, ['add', '.']);
+    git(shared, ['commit', '-m', `Unexpected ${key}`]);
+    const commit = git(shared, ['rev-parse', 'HEAD']);
+    await assert.rejects(
+      verifyCheckedOutContract(root, { commit }),
+      new RegExp(`implementer\\.agent\\.md must omit ${key}`),
+    );
+  }
 });
 
 test('rejects duplicate required hook declarations in the approved harness', async () => {

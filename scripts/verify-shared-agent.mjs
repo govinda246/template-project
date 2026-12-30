@@ -28,13 +28,13 @@ const REQUIRED_HOOKS = new Map([
   ['before_verify', ['verification-context', 'optional']],
   ['after_verify', ['verification-review', 'required']],
 ]);
-// 4番目は許可するtools。レビューと検証の役割には編集toolを持たせない。
+// 2番目は許可するtools。レビューと検証の役割には編集toolを持たせない。
 const REQUIRED_AGENT_POLICIES = new Map([
-  ['conductor', ['fusion', 'preferred', 'true']],
-  ['implementer', ['fusion', 'required', 'false']],
-  ['verifier', ['fusion', 'required', 'false', "['read', 'search', 'execute']"]],
-  ['architect', ['fusion', 'required', 'false', "['read', 'search']"]],
-  ['reviewer', ['fusion', 'required', 'false', "['read', 'search', 'execute']"]],
+  ['conductor', ['true']],
+  ['implementer', ['false']],
+  ['verifier', ['false', "['read', 'search', 'execute']"]],
+  ['architect', ['false', "['read', 'search']"]],
+  ['reviewer', ['false', "['read', 'search', 'execute']"]],
 ]);
 const FORBIDDEN_PATTERNS = [
   /chat\.tools\..*autoApprove["']?\s*[:=]\s*true/iu,
@@ -232,16 +232,13 @@ async function verifyAgentHarness(sharedRoot) {
     }
   }
 
-  for (const [name, [model, modelPolicy, userInvocable, tools]] of REQUIRED_AGENT_POLICIES) {
+  for (const [name, [userInvocable, tools]] of REQUIRED_AGENT_POLICIES) {
     const relativePath = `agents/${name}.agent.md`;
     const contents = await readFile(path.join(sharedRoot, relativePath), 'utf8');
     const frontmatter = parseFrontmatter(contents, relativePath);
     const expected = new Map([
       ['name', name],
-      ['model', model],
-      ['model-policy', modelPolicy],
       ['user-invocable', userInvocable],
-      ...(tools ? [['tools', tools]] : []),
     ]);
     for (const [key, value] of expected) {
       if (frontmatter.get(key) !== value) {
@@ -249,6 +246,14 @@ async function verifyAgentHarness(sharedRoot) {
           `${relativePath} must set ${key}: ${value} in frontmatter.`,
         );
       }
+    }
+    for (const key of ['model', 'model-policy']) {
+      if (frontmatter.has(key)) {
+        throw new Error(`${relativePath} must omit ${key} from frontmatter.`);
+      }
+    }
+    if (tools && ![tools, tools.replaceAll("'", '"')].includes(frontmatter.get('tools'))) {
+      throw new Error(`${relativePath} must set tools: ${tools} in frontmatter.`);
     }
   }
 }

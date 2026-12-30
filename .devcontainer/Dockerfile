@@ -33,12 +33,12 @@ RUN apt-get update \
         brace-expansion@5.0.11 \
         cross-spawn@7.1.1 \
         http-cache-semantics@4.3.0 \
-        tar@8.0.2 \
+        tar@8.1.5 \
         undici@6.29.1 \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/brace-expansion/package.json').version")" = "5.0.11" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/cross-spawn/package.json').version")" = "7.1.1" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/http-cache-semantics/package.json').version")" = "4.3.0" \
-    && test "$(node -p "require('/tmp/npm-security-patches/node_modules/tar/package.json').version")" = "8.0.2" \
+    && test "$(node -p "require('/tmp/npm-security-patches/node_modules/tar/package.json').version")" = "8.1.5" \
     && test "$(node -p "require('/tmp/npm-security-patches/node_modules/undici/package.json').version")" = "6.29.1" \
     && npm_executable="$(readlink -f "$(command -v npm)")" \
     && npm_root="$(cd "$(dirname "$npm_executable")/.." && pwd)" \
@@ -81,7 +81,7 @@ RUN apt-get update \
     && ! find /usr/local \
         -type f \
         -path '*/tar/package.json' \
-        -exec grep -l '"version": "7.5.23"' {} + \
+        -exec grep -E -l '"version": "(7\.5\.23|8\.0\.2)"' {} + \
         | grep -q . \
     && rm -rf /tmp/npm-security-patches \
     && npm --version \

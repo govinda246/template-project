@@ -11,7 +11,7 @@ for (const [name, version] of [
   ['brace-expansion', '5.0.11'],
   ['cross-spawn', '7.1.1'],
   ['http-cache-semantics', '4.3.0'],
-  ['tar', '8.0.2'],
+  ['tar', '8.1.5'],
   ['undici', '6.29.1'],
 ]) {
   test(`Dev Container patches npm bundled ${name}`, () => {
@@ -56,5 +56,5 @@ test('Dev Container installs the complete patched dependency tree', () => {
   assert.match(dockerfile, /pnpm --version/);
   assert.match(dockerfile, /readlink -f "\$\(command -v npm\)"/);
   assert.match(dockerfile, /version": "7\.1\.0"/);
-  assert.match(dockerfile, /version": "7\.5\.23"/);
+  assert.match(dockerfile, /7\.5\.23\|8\.0\.2/);
 });
