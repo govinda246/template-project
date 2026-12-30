@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const SUBMODULE_PATH = '.github/shared';
 const APPROVED_URL = 'https://github.com/govinda246/shared-agent.git';
-const APPROVED_COMMIT = '463509ad0f379b7401b43524c6e2f6a2dc5e0477';
+const APPROVED_COMMIT = 'cdf97a0d5ffec881ead5cba27f22eb17345ac6ec';
 const REAL_GIT = '/usr/bin/git';
 const REQUIRED_FILES = [
   'copilot-instructions.md',
