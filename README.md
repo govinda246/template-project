@@ -61,7 +61,7 @@ Copilot Chat / Agent Hostの一覧metadataは、それぞれ別のnamed volume�
 - devcontainerは起動時のDNS・UID/GID設定だけに`NET_ADMIN`、`SETUID`、`SETGID`、`SETPCAP`を使用し、entrypoint直後に`node`へ降格して全capabilityを除去します。proxyとDNS filterは`cap_drop: ALL`で動作します。
 - read-only proxy / DNS filter、`no-new-privileges`、seccomp deny-by-defaultを使用します。
 - CopilotのAgent sandboxはBubblewrapで動作し、`slirp4netns`、`iptables`、TUNデバイスを利用できる構成です。Agentの端末からは`.devcontainer`、`.github`、`.vscode`、`scripts`へ書き込めません。
-- Dev Containersが転送するSSH agent、askpass、git credential helperは、`remoteEnv`、VS Code設定、コンテナの`GIT_CONFIG_*`環境変数で無効化します。コンテナ内からの認証付きgit操作（非公開の共有Agentの取得を含む）は利用できません。これは誤使用を防ぐ対策で、任意コードを実行できるプロセスが環境変数を外して再利用することまでは防げません。認証情報を確実に渡さないには、ホスト側のVS Codeユーザー設定で`dev.containers.gitCredentialHelperConfigLocation`を`none`にし、SSH agentを起動しないでください。
+- Dev ContainersはホストのHTTPS用git認証をコンテナへ転送します。VS Codeの「ソース管理」からpushできるように、これは残しています。Secure shellは`HOME`と`/tmp`が空なのでこの認証へ届きませんが、sandbox外で動くコンテナ内のプロセス（拡張機能とそれが読み込む設定ファイルなど）は利用できます。GitHub側で`main`のforce pushと削除を禁止してください。SSH agentは、SSHを外向き通信で許可していないためコンテナへ渡しません。
 
 `.devcontainer`はコンテナ内の通常プロセスから書き換え可能で、`devcontainer.json`の`initializeCommand`と`dockerPath`はホスト上で実行されます。コンテナを再ビルド・再オープンする前に、`.devcontainer`の差分を必ず確認してください。
 
@@ -120,7 +120,7 @@ Composeの`json-file`ログはコンテナごとに10 MBではなく、egress pr
 
 セキュアシェルは`--interactive`を使い、制御端末とジョブ制御を保持します。通常の単発実行では新しいセッションを作成して分離します。
 
-信頼される`secure-run`と`secure-shell`はイメージ生成時にroot所有で`/opt/secure-template`へ配置されます。VS CodeとCopilotはワークスペース内の同名ファイルを実行しません。PATH上の`git`も同じ信頼領域のラッパーを使い、status/diff/log/showと限定したbranchだけを許可します。`add`と`commit`はAgent入口で拒否します。interactive shellから絶対パスの`/usr/bin/git`を直接使う方法は残るため、ラッパーは誤操作防止層であり、人間とAgentのOSプロセスを識別する境界ではありません。pushの実質的な防御は資格情報を渡さないこと、internal network、egress allowlistです。
+信頼される`secure-run`と`secure-shell`はイメージ生成時にroot所有で`/opt/secure-template`へ配置されます。VS CodeとCopilotはワークスペース内の同名ファイルを実行しません。PATH上の`git`も同じ信頼領域のラッパーを使い、status/diff/log/showと限定したbranchだけを許可します。`add`と`commit`はAgent入口で拒否します。interactive shellから絶対パスの`/usr/bin/git`を直接使う方法は残るため、ラッパーは誤操作防止層であり、人間とAgentのOSプロセスを識別する境界ではありません。Secure shellからのpushを実質的に防ぐのは、資格情報へ届かないこと、internal network、egress allowlistです。
 
 実行可能ファイルの信頼境界は次のとおりです。`secure-run`とOS・Dev Container由来のシステムパスだけをコマンド検索対象にし、workspaceやサブモジュール配下の実行ファイルは絶対パスでもレビューなしに信頼しません。`/opt/secure-template`のランナーは再ビルド時にroot所有で再配置されるため、workspace内スクリプトを変更しただけでは実効設定は変わりません。
 
@@ -169,7 +169,7 @@ Gitの自動許可対象外では、信頼済みの絶対実行パス、完全�
 | --- | --- | --- |
 | 許可リスト外の通信、平文HTTP、443以外の外向き接続、SNI不一致、内部アドレス | ソースコードや資格情報の意図しない送信、悪意ある成果物の取得を減らす | 主要防御 |
 | Docker、sudo、mount、nsenterなどの管理操作 | Docker socketと権限を渡さず、ホストやコンテナ隔離の変更を防ぐ | 主要防御 |
-| SSHとコンテナ外の資格情報利用 | 未許可ポート、秘密鍵、GitHub/クラウド認証を新たな外部操作経路にしない | 主要防御 |
+| SSHと、Secure shellからのコンテナ外資格情報の利用 | 未許可ポート、秘密鍵、GitHub/クラウド認証を新たな外部操作経路にしない | 主要防御 |
 | `.devcontainer`、`.github`、`.vscode`、`scripts`、プロジェクト直下の設定への書き込み | エージェントがガードレール、CI、信頼スクリプト、実行設定を実行中に変更しない | 主要防御 |
 | `.git`への書き込み（`--git-write`指定時は`config`、`config.worktree`、`hooks`、`info`、`modules`） | `commondir`などで保護設定を迂回し、サンドボックス外のGitにコードを実行させない | 主要防御 |
 | Copilot CLIの直接起動、端末・編集の自動承認 | 入れ子実行とレビュー前の自動操作を減らす | 補助防御。資格情報・ネットワーク・ファイル権限が主要防御 |
@@ -489,4 +489,4 @@ node scripts/verify-dns-security.mjs
 
 ## 制約
 
-このテンプレートはプロジェクト実行とパッケージ取得を対象にしています。SSH、Gitホストへのpush、クラウド認証、Docker操作は意図的に無効です。必要な管理作業はコンテナ外で人間が承認して行ってください。
+このテンプレートはプロジェクト実行とパッケージ取得を対象にしています。SSH、クラウド認証、Docker操作は意図的に無効です。Gitのpushは、人がVS Codeの「ソース管理」から行えます。Secure shellでは`add`、`commit`、`push`を拒否します。その他の管理作業はコンテナ外で人間が承認して行ってください。

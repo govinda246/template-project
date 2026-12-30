@@ -33,8 +33,12 @@ A review found gaps between the documented controls and their behavior:
   writable directories. One-shot runs cannot modify dependencies.
 - `.git` is read-only unless `--git-write` is given. `.git/info` joins the
   paths that stay read-only in that mode.
-- Forwarded credentials and repository-configured `core.fsmonitor` are
-  disabled through command-scope Git environment variables.
+- Repository-configured `core.fsmonitor` is disabled through command-scope Git
+  environment variables.
+- Dev Containers keeps forwarding the host's HTTPS Git credentials so a human
+  can push from VS Code Source Control. Blocking them was tried and reverted:
+  it broke that workflow, and a process running arbitrary code could undo the
+  environment override. The SSH agent is not forwarded.
 - A root-owned integrity scanner reports planted indirections and
   configuration at container start and in CI.
 - The egress proxy requires a matching TLS SNI and a public upstream address.
@@ -42,9 +46,11 @@ A review found gaps between the documented controls and their behavior:
 ## Consequences
 
 - Terminals can no longer write root-level files; use the editor.
-- Committing inside the container requires the "git write" terminal profile.
-- Authenticated Git operations, including private shared Agent repositories,
-  are unavailable inside the container.
+- Committing from a container terminal requires the "git write" profile.
+  VS Code Source Control runs outside the sandbox and can commit and push.
+- Unsandboxed processes in the container, including extensions and the
+  configuration files they load, can use the forwarded Git credentials.
+  Protect `main` on GitHub against force pushes and deletion.
 - `.devcontainer` is still writable by unsandboxed container processes and can
   run commands on the host at the next reopen or rebuild. Mounting it
   read-only was not adopted because `Initialize project` rewrites it.
@@ -63,6 +69,7 @@ A review found gaps between the documented controls and their behavior:
 
 ## Reconsideration
 
-Revisit when VS Code changes its approval matching, when authenticated Git or
-linked worktrees become requirements, or when `Initialize project` can run
-without writing `.devcontainer` from inside the container.
+Revisit when VS Code changes its approval matching, when credential forwarding
+can be limited to human actions, when linked worktrees become a requirement, or
+when `Initialize project` can run without writing `.devcontainer` from inside
+the container.

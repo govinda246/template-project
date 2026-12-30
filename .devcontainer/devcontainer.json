@@ -14,11 +14,11 @@
   "postCreateCommand": "node scripts/verify-shared-agent.mjs --pre-checkout && git submodule update --init --recursive && git -C .github/shared config core.filemode false && git -C .github/shared config core.autocrlf true && node scripts/verify-shared-agent.mjs && node scripts/sync-shared-agent.mjs --check",
   // 起動のたびに、改ざんや抜け道になるファイルがないかをroot所有のスキャナで確認する。
   "postStartCommand": "node /opt/secure-template/verify-workspace-integrity.mjs /workspaces/template-project",
-  // ホストから転送されるSSH agentとaskpassをコンテナ内のプロセスへ渡さない。
+  // SSHは外向き通信で許可していないため、ホストのSSH agentもコンテナへ渡さない。
+  // HTTPSのgit認証は、人がソース管理からpushできるように転送を残す(ADR 0002)。
   "remoteEnv": {
     "SSH_AUTH_SOCK": null,
-    "SSH_ASKPASS": null,
-    "GIT_ASKPASS": null
+    "SSH_ASKPASS": null
   },
   "forwardPorts": ["egress-proxy:3000"],
   "customizations": {
@@ -124,12 +124,9 @@
           ]
         },
         "chat.sessionSync.enabled": false,
-        // 植え込まれた入れ子リポジトリを自動で開かず、コンテナ内からgit認証も利用させない。
+        // 植え込まれた入れ子リポジトリを自動で開かない。
         "git.autoRepositoryDetection": false,
         "git.openRepositoryInParentFolders": "never",
-        "git.terminalAuthentication": false,
-        "git.useIntegratedAskPass": false,
-        "github.gitAuthentication": false,
         "task.allowAutomaticTasks": "off",
         "extensions.autoUpdate": false,
         // workspace内scriptではなく、イメージ生成時にroot所有で配置した信頼済み入口を使う。

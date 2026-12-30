@@ -122,11 +122,9 @@ ENV NO_PROXY=localhost,127.0.0.1
 ENV SECURE_PROJECT_ROOT=/workspaces/template-project
 
 # 環境変数の設定はrepository・global設定より優先される。
-# fsmonitorによる任意コマンド実行と、ホストから転送されるcredential helperを無効化する。
-ENV GIT_CONFIG_COUNT=2
+# fsmonitorによる任意コマンド実行を無効化する。
+ENV GIT_CONFIG_COUNT=1
 ENV GIT_CONFIG_KEY_0=core.fsmonitor
 ENV GIT_CONFIG_VALUE_0=false
-ENV GIT_CONFIG_KEY_1=credential.helper
-ENV GIT_CONFIG_VALUE_1=""
 
 USER node

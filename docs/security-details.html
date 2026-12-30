@@ -1010,12 +1010,14 @@
                 <td>pushや管理はホスト側で確認して行います。</td>
               </tr>
               <tr>
-                <td>GitHubやクラウドの資格情報を自動利用</td>
+                <td>Secure shellからGitHubやクラウドの資格情報を自動利用</td>
                 <td>
                   侵害された依存関係や実行コマンドが、リポジトリやクラウドへ認証済み操作を行うことを防ぎます。
+                  ソース管理からのpush用に、HTTPSのgit認証はコンテナへ転送されます。そのため
+                  拡張機能などsandbox外で動くプロセスは、この保護の対象外です。
                 </td>
                 <td><span class="verdict keep">主要防御</span></td>
-                <td>必要なときだけホスト側で認証し、短命なトークンを使います。</td>
+                <td>pushは人がソース管理から行い、GitHub側で<code>main</code>のforce pushと削除を禁止します。</td>
               </tr>
               <tr>
                 <td>Git設定・hook・submodule metadata、ガードレール、scriptsを書き換え</td>

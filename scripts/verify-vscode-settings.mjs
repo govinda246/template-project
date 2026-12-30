@@ -301,9 +301,6 @@ export function verifyEffectiveSettings(devcontainer, workspace) {
   const requiredValues = new Map([
     ...COMMON_REQUIRED_VALUES,
     ['terminal.integrated.defaultProfile.linux', 'Secure shell'],
-    ['git.terminalAuthentication', false],
-    ['git.useIntegratedAskPass', false],
-    ['github.gitAuthentication', false],
   ]);
 
   const nestedDefaultConfiguration = {
