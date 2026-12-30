@@ -37,6 +37,9 @@ assert.deepEqual(devcontainer.cap_add, [
   'SETPCAP',
 ]);
 assert.equal(Boolean(devcontainer.privileged), false);
+assert.equal(devcontainer.environment.GIT_CONFIG_COUNT, '1');
+assert.equal(devcontainer.environment.GIT_CONFIG_KEY_0, 'core.fsmonitor');
+assert.equal(devcontainer.environment.GIT_CONFIG_VALUE_0, 'false');
 assert.ok(devcontainer.security_opt.includes('no-new-privileges:true'));
 assert.equal(devcontainer.network_mode, undefined);
 assert.deepEqual(devcontainer.networks, { sandbox: null });

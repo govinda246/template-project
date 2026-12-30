@@ -34,6 +34,15 @@ for (const [name, version] of [
   });
 }
 
+test('Dockerfile variable names do not trip the Trivy secret rule', () => {
+  // Trivy DS-0031の判定。CIで初めて失敗するのを防ぐ。
+  const secretName =
+    /(?:_|^)(?:apikey|auth|credentials?|key|password|pword|passwd|secret|token|usr|psw)(?:_|$)/iu;
+  for (const [, name] of dockerfile.matchAll(/^\s*(?:ENV|ARG)\s+([A-Za-z0-9_]+)/gmu)) {
+    assert.doesNotMatch(name, secretName);
+  }
+});
+
 test('Dev Container installs the complete patched dependency tree', () => {
   assert.match(
     dockerfile,

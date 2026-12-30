@@ -12,6 +12,12 @@ services:
       - infinity
     init: true
     user: root
+    environment:
+      # 環境変数の設定はrepository・global設定より優先され、fsmonitorによる任意コマンド実行を無効化する。
+      # DockerfileのENVに置くと、名前の「KEY」をTrivy(DS-0031)が秘密情報と誤検知する。
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: core.fsmonitor
+      GIT_CONFIG_VALUE_0: "false"
     depends_on:
       dns-filter:
         condition: service_healthy
