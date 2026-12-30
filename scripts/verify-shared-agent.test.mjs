@@ -98,8 +98,8 @@ hooks:
       description: test
 `,
   );
-  for (const [name, model, userInvocable] of [
-    ['conductor', 'MAI Code 2', true],
+  for (const [name, model, userInvocable, policy = 'required'] of [
+    ['conductor', 'Claude Sonnet 5.6', true, 'preferred'],
     ['implementer', 'MAI Code 2 Flash', false],
     ['verifier', 'MAI Code 2 Flash', false],
     ['architect', 'MAI Code 2', false],
@@ -111,7 +111,7 @@ hooks:
 name: ${name}
 description: test
 model: ${model}
-model-policy: required
+model-policy: ${policy}
 user-invocable: ${userInvocable}
 ---
 

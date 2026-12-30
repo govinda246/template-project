@@ -130,9 +130,9 @@ function assertClean(root, allowDirty) {
 
 function repositoryLine(repositoryUrl) {
   if (!repositoryUrl) {
-    return 'TypeScript, Vite, Phaser 3 を使う2Dブラウザーゲームプロジェクトです。';
+    return 'TypeScript, Vite, Phaser 4 を使う2Dブラウザーゲームプロジェクトです。';
   }
-  return `TypeScript, Vite, Phaser 3 を使う2Dブラウザーゲームプロジェクトです。リポジトリ: [GitHub](${repositoryUrl})`;
+  return `TypeScript, Vite, Phaser 4 を使う2Dブラウザーゲームプロジェクトです。リポジトリ: [GitHub](${repositoryUrl})`;
 }
 
 function normalizeRepositoryUrl(value) {
@@ -294,7 +294,7 @@ export async function initializeProject(root, options) {
   const readmePath = path.join(root, 'README.md');
   const readme = writes.find(({ target }) => target === readmePath);
   readme.updated = readme.updated.replace(
-    /^TypeScript、Vite、Phaser 3.*?\n/m,
+    /^TypeScript、Vite、Phaser \d.*?\n/m,
     `${repositoryLine(completeOptions.repositoryUrl)}\n`,
   );
 

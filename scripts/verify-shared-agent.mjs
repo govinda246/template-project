@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const SUBMODULE_PATH = '.github/shared';
 const APPROVED_URL = 'https://github.com/govinda246/shared-agent.git';
-const APPROVED_COMMIT = '6ef1b03d811aaa99fbebc80fda3f8a191246e639';
+const APPROVED_COMMIT = '2ba106fe256167f822b4f27da9ce865fca2fe33c';
 const REAL_GIT = '/usr/bin/git';
 const REQUIRED_FILES = [
   'copilot-instructions.md',
@@ -29,7 +29,7 @@ const REQUIRED_HOOKS = new Map([
   ['after_verify', ['verification-review', 'required']],
 ]);
 const REQUIRED_AGENT_POLICIES = new Map([
-  ['conductor', ['MAI Code 2', 'required', 'true']],
+  ['conductor', ['Claude Sonnet 5.6', 'preferred', 'true']],
   ['implementer', ['MAI Code 2 Flash', 'required', 'false']],
   ['verifier', ['MAI Code 2 Flash', 'required', 'false']],
   ['architect', ['MAI Code 2', 'required', 'false']],

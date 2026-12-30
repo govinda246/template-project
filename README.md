@@ -463,7 +463,7 @@ node scripts/verify-dns-security.mjs
 - Vitest: `5.1.1`
 - VS Code拡張: [devcontainer.json](.devcontainer/devcontainer.json) の `ID@version`。ただしGitHub CopilotとCopilot Chatは認証・契約確認との互換性を保つため、VS Code対応の最新版を使用します。
 
-依存関係の正本は[package-lock.json](package-lock.json)です。導入時は`npm install`ではなく`npm ci`を使います。イメージdigestとNode/npmバージョンは[Dockerfile](.devcontainer/Dockerfile)のビルド時チェックでも確認します。
+依存関係の正本は[package-lock.json](package-lock.json)です。導入時は`npm install`ではなく`npm ci`を使います。`dev`、`typecheck`、`build`は、導入済みの版がlockfileと違うと停止します。その場合は`npm ci`を実行してください。イメージdigestとNode/npmバージョンは[Dockerfile](.devcontainer/Dockerfile)のビルド時チェックでも確認します。
 
 ## 更新手順
 

@@ -11,10 +11,10 @@
     "init-project": "node scripts/init-project.mjs",
     "setup-shared-agent": "node scripts/setup-shared-agent.mjs",
     "sync-shared-agent": "node scripts/sync-shared-agent.mjs",
-    "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node scripts/verify-installed-versions.mjs && vite --host 0.0.0.0 --port 3000 --strictPort",
+    "build": "node scripts/verify-installed-versions.mjs && tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node scripts/verify-installed-versions.mjs && tsc --noEmit",
     "quality": "node scripts/verify-code-quality.mjs",
     "integrity": "node scripts/verify-workspace-integrity.mjs"
   },
