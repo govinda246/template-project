@@ -112,7 +112,7 @@ hooks:
       `---
 name: ${name}
 description: test
-model: Claude Sonnet 5.6
+model: fusion
 model-policy: ${policy}
 user-invocable: ${userInvocable}
 ${tools ? `tools: ${tools}\n` : ''}---
@@ -319,6 +319,32 @@ test('rejects a review agent that regains edit tools', async () => {
   await assert.rejects(
     verifyCheckedOutContract(root, { commit }),
     /verifier\.agent\.md must set tools/,
+  );
+});
+
+test('rejects an agent that still specifies Sonnet', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'shared-agent-model-'));
+  const shared = path.join(root, '.github/shared');
+  await mkdir(path.join(shared, 'agents'), { recursive: true });
+  await mkdir(path.join(shared, 'skills'), { recursive: true });
+  await mkdir(path.join(shared, 'bin'), { recursive: true });
+  await writeFile(path.join(shared, 'copilot-instructions.md'), 'Shared\n');
+  await writeValidAgentHarness(shared);
+  const implementer = path.join(shared, 'agents/implementer.agent.md');
+  await writeFile(
+    implementer,
+    (await readFile(implementer, 'utf8')).replace('model: fusion', 'model: Claude Sonnet 5.6'),
+  );
+  git(shared, ['init', '-b', 'main']);
+  git(shared, ['config', 'user.email', 'test@example.com']);
+  git(shared, ['config', 'user.name', 'Test']);
+  git(shared, ['add', '.']);
+  git(shared, ['commit', '-m', 'Incorrect model']);
+  const commit = git(shared, ['rev-parse', 'HEAD']);
+
+  await assert.rejects(
+    verifyCheckedOutContract(root, { commit }),
+    /implementer\.agent\.md must set model: fusion/,
   );
 });
 

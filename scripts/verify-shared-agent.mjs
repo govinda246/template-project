@@ -30,11 +30,11 @@ const REQUIRED_HOOKS = new Map([
 ]);
 // 4番目は許可するtools。レビューと検証の役割には編集toolを持たせない。
 const REQUIRED_AGENT_POLICIES = new Map([
-  ['conductor', ['Claude Sonnet 5.6', 'preferred', 'true']],
-  ['implementer', ['Claude Sonnet 5.6', 'required', 'false']],
-  ['verifier', ['Claude Sonnet 5.6', 'required', 'false', "['read', 'search', 'execute']"]],
-  ['architect', ['Claude Sonnet 5.6', 'required', 'false', "['read', 'search']"]],
-  ['reviewer', ['Claude Sonnet 5.6', 'required', 'false', "['read', 'search', 'execute']"]],
+  ['conductor', ['fusion', 'preferred', 'true']],
+  ['implementer', ['fusion', 'required', 'false']],
+  ['verifier', ['fusion', 'required', 'false', "['read', 'search', 'execute']"]],
+  ['architect', ['fusion', 'required', 'false', "['read', 'search']"]],
+  ['reviewer', ['fusion', 'required', 'false', "['read', 'search', 'execute']"]],
 ]);
 const FORBIDDEN_PATTERNS = [
   /chat\.tools\..*autoApprove["']?\s*[:=]\s*true/iu,
