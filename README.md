@@ -7,7 +7,7 @@ TypeScript、Vite、Phaser 4 を使う最小2Dブラウザーゲーム基盤で�
 ## 前提
 
 - Docker Desktop 29.9.3相当またはDocker Engine + Compose v2
-- VS Code 1.147相当とDev Containers拡張
+- VS Code 1.150相当とDev Containers拡張
 - WindowsではWSL 2とDocker DesktopのLinuxコンテナバックエンド
 - Windowsではホストに実行可能なDocker Desktop CLIプラグイン
 - WSL 2/Linuxコンテナ環境で有効な非特権user namespace
@@ -60,7 +60,10 @@ Copilot Chat / Agent Hostの一覧metadataは、それぞれ別のnamed volume�
 - Docker socket、privileged、host network/PID/IPCは公開しません。
 - devcontainerは起動時のDNS・UID/GID設定だけに`NET_ADMIN`、`SETUID`、`SETGID`、`SETPCAP`を使用し、entrypoint直後に`node`へ降格して全capabilityを除去します。proxyとDNS filterは`cap_drop: ALL`で動作します。
 - read-only proxy / DNS filter、`no-new-privileges`、seccomp deny-by-defaultを使用します。
-- CopilotのAgent sandboxはBubblewrapで動作し、`slirp4netns`、`iptables`、TUNデバイスを利用できる構成です。
+- CopilotのAgent sandboxはBubblewrapで動作し、`slirp4netns`、`iptables`、TUNデバイスを利用できる構成です。Agentの端末からは`.devcontainer`、`.github`、`.vscode`、`scripts`へ書き込めません。
+- Dev Containersが転送するSSH agent、askpass、git credential helperは、`remoteEnv`、VS Code設定、コンテナの`GIT_CONFIG_*`環境変数で無効化します。コンテナ内からの認証付きgit操作（非公開の共有Agentの取得を含む）は利用できません。これは誤使用を防ぐ対策で、任意コードを実行できるプロセスが環境変数を外して再利用することまでは防げません。認証情報を確実に渡さないには、ホスト側のVS Codeユーザー設定で`dev.containers.gitCredentialHelperConfigLocation`を`none`にし、SSH agentを起動しないでください。
+
+`.devcontainer`はコンテナ内の通常プロセスから書き換え可能で、`devcontainer.json`の`initializeCommand`と`dockerPath`はホスト上で実行されます。コンテナを再ビルド・再オープンする前に、`.devcontainer`の差分を必ず確認してください。
 
 ### ネットワーク
 
@@ -81,9 +84,9 @@ devコンテナから直接インターネットへ出るdefault routeはあり�
 - `api.githubcopilot.com`
 - `copilot-proxy.githubusercontent.com`
 
-正規の許可先以外、平文HTTP、ポート443以外は拒否されます。HTTPS内容は復号しません。変更は[egress-allowlist.txt](.devcontainer/egress-allowlist.txt)で行い、Dev Containerを再ビルドしてください。allowlistはイメージに組み込まれるため、プロキシの再起動だけでは変更は反映されません。
+正規の許可先以外、平文HTTP、ポート443以外は拒否されます。CONNECT後の最初のTLS ClientHelloに含まれるSNIがCONNECT先と一致しない通信と、TLSではない通信も拒否します。許可hostnameがprivate、loopback、link-localなどのアドレスへ解決された場合も接続しません。DNS filterは許可名のA、AAAA、HTTPSだけを、小文字と最小限のflagに組み直して転送します。HTTPS内容は復号しないため、同じ接続内のHTTP `Host`ヘッダーは検査できません。変更は[egress-allowlist.txt](.devcontainer/egress-allowlist.txt)で行い、Dev Containerを再ビルドしてください。allowlistはイメージに組み込まれるため、プロキシの再起動だけでは変更は反映されません。
 
-拒否されたCONNECTはegress-proxyの標準エラーログへ記録されます。Node.jsとDocker CLIの両方が使えるホスト側から、次のように直近の拒否先と件数を監査できます。Dev Container内にDocker CLIやsocketは公開していないため、このスクリプト自体はコンテナ内では実行できません。
+拒否されたCONNECTとTLSはegress-proxyの標準エラーログへ、閉じた接続の送受信byte数は標準出力へ記録されます。Node.jsとDocker CLIの両方が使えるホスト側から、次のように直近の拒否先と件数を監査できます。Dev Container内にDocker CLIやsocketは公開していないため、このスクリプト自体はコンテナ内では実行できません。
 
 ```sh
 node scripts/audit-egress-logs.mjs
@@ -98,8 +101,9 @@ Composeの`json-file`ログはコンテナごとに10 MBではなく、egress pr
 
 - PID/IPC/UTS/user namespace分離
 - `/usr`、`/etc`、`/opt`などの必要なシステム領域を読み取り専用でbind
-- プロジェクトは原則として書き込み可能。ただし`.devcontainer`、`.github`、`.vscode`、`scripts`は読み取り専用
-- `.git`はローカルのstageとcommitに必要なindex、object、ref、HEADの更新を許可する一方、`config`、`config.worktree`、`hooks`、`modules`を個別に読み取り専用で上書きする
+- プロジェクトは原則読み取り専用。書き込めるのは`src`、`test`、`tests`、`public`、`docs`、`dist`、`tmp`、`coverage`だけなので、`vite.config.js`や`.npmrc`のような上書き設定を新規作成できない
+- `node_modules`は対話シェルだけ書き込み可能。一回限りの実行（typecheck/test/build）では`.vite`と`.vite-temp`だけを開き、依存関係の改変を防ぐ
+- `.git`は既定で読み取り専用。commitするときは端末プロファイル「Secure shell (git write)」（`--git-write`）を明示的に選ぶ。その場合も`config`、`config.worktree`、`hooks`、`info`、`modules`は読み取り専用（[ADR 0002](docs/adr/0002-default-deny-guardrails.md)）
 - `$HOME`を空のtmpfsへ置換
 - ホスト資格情報やDocker socketをマウントしない
 - `copilot`、`gh copilot`、`npx`/`npm exec`によるGitHub Copilot CLI起動、`docker`、`sudo`、`mount`、`nsenter`などの実行を拒否
@@ -130,9 +134,11 @@ Composeの`json-file`ログはコンテナごとに10 MBではなく、egress pr
 
 Agentによるテスト実行は、VS Codeの`secure: test`タスクを毎回手動承認して委任できます。固定タスク以外の任意シェル、引数付き`npm exec`、`npx`、依存関係導入、Git操作、オンライン実行は自動承認しません。現状でもworkspaceのテスト・設定・ソースは書き込み可能であり、Agentが変更した内容がテストへ渡されるため、`npm test`を含むworkspace由来コードを実行するコマンドは固定形式でも手動承認を維持します。
 
-通常の`src/`、`test/`、`tests/`、`public/`、`docs/`の編集は承認を挟まず、自動で差分確認できるようにします。これらはGitまたは開発履歴から比較・差し戻せることを前提とし、`.git/`、`.devcontainer/`、`.github/`、`.vscode/`、`scripts/`、トップレベル設定、lockfile、秘密候補は手動承認を維持します。
+通常の`src/`、`test/`、`tests/`、`public/`、`docs/`の編集は承認を挟まず、自動で差分確認できるようにします。それ以外のすべてのファイルは手動承認です。`src/`配下であっても、ツール設定（`*.config.*`、ドットファイル）、`package.json`、Agent指示ファイルは承認が必要です。VS Codeは「どのパターンにも一致しなければ承認、後の一致が優先」で判定するため、`chat.tools.edits.autoApprove`は先頭の`"**/*": false`と末尾の再拒否を含む順序のまま維持します。`verify-vscode-settings.mjs`はこの判定を模擬して検査します。
 
-自動承認できるのは、本当に副作用を持たない読み取り・状態確認に限ります。現在のDev ContainerとWindowsローカルworkspaceでは、`git --no-pager status --short`と、`--no-ext-diff --no-textconv`を付けた`git --no-pager diff`（内容確認、`--check`付き書式確認）だけを完全一致で自動許可します。その他の`ls`、`cat`、ハッシュ確認もコマンド名だけでは許可せず、内蔵の読み取りツールまたは手動承認を使います。
+自動承認できるのは、本当に副作用を持たない読み取り・状態確認に限ります。現在のDev ContainerとWindowsローカルworkspaceでは、`git --no-pager status --short`と、`--no-ext-diff --no-textconv`を付けた`git --no-pager diff`（内容確認、`--check`付き書式確認）だけを`^…$`の正規表現で完全一致させて自動許可します。VS Codeの文字列キーは前方一致になるため使いません。`ls`、`cat`、`git log`などの組み込み許可ルールは`ignoreDefaultAutoApproveRules`で無効にし、npm scriptの自動承認も無効にします。
+
+Dev Containerの起動時には、root所有の[整合性スキャナ](scripts/verify-workspace-integrity.mjs)が、サンドボックス外で実行され得る植え込み（`.git/commondir`、コマンドを実行するGit設定、有効なhook、入れ子のリポジトリ、想定外のツール設定やAgent指示ファイル、保護領域へのsymlink）を検査します。任意の時点で`npm run integrity`でも確認でき、CIでも実行します。
 
 自動承認設定は、コマンドの実行可否まで保証するものではありません。Copilotの外側sandboxが内側のBubblewrap用namespace作成を拒否した場合、AgentはVS Codeタスク、一時タスク、workspace由来script、sandbox外実行へ迂回しません。その場合は差分確認を中断し、人が安全な端末で次のコマンドを実行して出力または要点を共有します。
 
@@ -161,11 +167,11 @@ Gitの自動許可対象外では、信頼済みの絶対実行パス、完全�
 
 | 制限 | 理由 | 防御区分 |
 | --- | --- | --- |
-| 許可リスト外の通信、平文HTTP、443以外の外向き接続 | ソースコードや資格情報の意図しない送信、悪意ある成果物の取得を減らす | 主要防御 |
+| 許可リスト外の通信、平文HTTP、443以外の外向き接続、SNI不一致、内部アドレス | ソースコードや資格情報の意図しない送信、悪意ある成果物の取得を減らす | 主要防御 |
 | Docker、sudo、mount、nsenterなどの管理操作 | Docker socketと権限を渡さず、ホストやコンテナ隔離の変更を防ぐ | 主要防御 |
 | SSHとコンテナ外の資格情報利用 | 未許可ポート、秘密鍵、GitHub/クラウド認証を新たな外部操作経路にしない | 主要防御 |
-| `.devcontainer`、`.github`、`.vscode`、`scripts`への書き込み | エージェントがガードレール、CI、信頼スクリプトを実行中に変更しない | 主要防御 |
-| `.git/config`、`config.worktree`、`hooks`、`modules`への書き込み | commitに必要な履歴状態を残しつつ、設定・既存hook・submodule metadataの変更を防ぐ | 主要防御 |
+| `.devcontainer`、`.github`、`.vscode`、`scripts`、プロジェクト直下の設定への書き込み | エージェントがガードレール、CI、信頼スクリプト、実行設定を実行中に変更しない | 主要防御 |
+| `.git`への書き込み（`--git-write`指定時は`config`、`config.worktree`、`hooks`、`info`、`modules`） | `commondir`などで保護設定を迂回し、サンドボックス外のGitにコードを実行させない | 主要防御 |
 | Copilot CLIの直接起動、端末・編集の自動承認 | 入れ子実行とレビュー前の自動操作を減らす | 補助防御。資格情報・ネットワーク・ファイル権限が主要防御 |
 
 コマンド名ブラックリストは回避可能なため、セキュリティ境界ではありません。また、`github.com`やnpm registryを許可することは、そこから取得するコードの安全性を保証しません。lockfile、依存関係の差分、npm lifecycle scriptを別途確認してください。詳細は初心者向けガイドの「制限と理由」を参照してください。
@@ -193,7 +199,9 @@ Gitの自動許可対象外では、信頼済みの絶対実行パス、完全�
 - 許可したnpm/GitHub/APIから取得するコードやパッケージの安全性
 - 許可ホストへのHTTPS内容を含めたデータ送信
 - Docker・Linuxカーネル・Bubblewrap・VS Code・ブラウザーの未知の脆弱性
-- 書き込み可能なプロジェクト領域の破壊、データロス、秘密のコミット
+- 書き込み可能な領域（`src`、`docs`、`--git-write`中の`.git`など）の破壊、データロス、秘密のコミット
+- `--git-write`のシェルやAgent sandboxなど`.git`へ書ける経路での`commondir`作成（スキャナによる事後検知のみ）
+- 拡張機能が`node_modules`内の改変されたモジュールを読み込むこと
 - CPU、メモリ、ディスク、PIDの使い切り
 - プロンプトインジェクションや、人を騙して承認させる指示
 - 既に侵害されているホストOS
@@ -420,6 +428,7 @@ node --test .devcontainer/egress-proxy.test.mjs .devcontainer/dns-filter.test.mj
 node scripts/verify-shared-agent.mjs
 node scripts/verify-bubblewrap-security.mjs
 node scripts/verify-vscode-settings.mjs
+node scripts/verify-workspace-integrity.mjs
 npm run build
 bash scripts/verify-security.sh
 ```

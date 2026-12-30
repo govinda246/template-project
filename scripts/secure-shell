@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-exec /opt/secure-template/secure-run --interactive /bin/bash --noprofile --norc
+runner_args=(--interactive)
+if [[ $# -eq 1 && $1 == "--git-write" ]]; then
+  runner_args+=(--git-write)
+elif [[ $# -ne 0 ]]; then
+  echo "usage: secure-shell [--git-write]" >&2
+  exit 64
+fi
+
+exec /opt/secure-template/secure-run "${runner_args[@]}" /bin/bash --noprofile --norc

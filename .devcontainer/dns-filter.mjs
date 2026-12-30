@@ -8,6 +8,8 @@ const DEFAULT_ALLOWLIST_PATH = fileURLToPath(
 );
 const DNS_TIMEOUT_MS = 3_000;
 const MAX_TCP_MESSAGE_SIZE = 4_096;
+// A、AAAA、HTTPS以外の型は名前解決に不要なため転送しない。
+const ALLOWED_QUERY_TYPES = new Set([1, 28, 65]);
 
 export function parseDnsQuery(message) {
   if (message.length < 17) {
@@ -46,7 +48,12 @@ export function parseDnsQuery(message) {
     if ((length & 0xc0) !== 0 || length > 63 || offset + length > message.length) {
       throw new Error('DNS query name compression is not allowed in questions.');
     }
-    labels.push(message.subarray(offset, offset + length).toString('ascii').toLowerCase());
+    const label = message.subarray(offset, offset + length).toString('latin1').toLowerCase();
+    // labelに含まれるdotは、結合後の名前が許可名に見える偽装になる。
+    if (!/^[a-z0-9_-]+$/u.test(label)) {
+      throw new Error('DNS query label contains unsupported characters.');
+    }
+    labels.push(label);
     offset += length;
   }
 
@@ -63,7 +70,6 @@ export function parseDnsQuery(message) {
     throw new Error('DNS query name is too long.');
   }
 
-  let forwardMessage = message;
   if (additionalCount === 1) {
     if (questionEnd + 11 > message.length || message[questionEnd] !== 0) {
       throw new Error('EDNS0 OPT record is malformed.');
@@ -82,11 +88,9 @@ export function parseDnsQuery(message) {
     ) {
       throw new Error('Only empty EDNS0 OPT records are allowed.');
     }
-    forwardMessage = Buffer.from(message.subarray(0, questionEnd));
-    forwardMessage.writeUInt16BE(0, 10);
   }
 
-  return { name, questionEnd, forwardMessage };
+  return { name, questionEnd };
 }
 
 export function parseAllowedDnsNames(contents) {
@@ -123,6 +127,22 @@ function malformedResponse(message) {
   return response;
 }
 
+// 大文字小文字や余分なflagに情報を載せて上流へ持ち出せないよう、queryを組み直す。
+function canonicalQuery(message, { name, questionEnd }, type) {
+  const query = Buffer.alloc(questionEnd);
+  message.copy(query, 0, 0, 2);
+  query.writeUInt16BE(message.readUInt16BE(2) & 0x0100, 2);
+  query.writeUInt16BE(1, 4);
+  let offset = 12;
+  for (const label of name.split('.')) {
+    query[offset++] = label.length;
+    offset += query.write(label, offset, 'ascii');
+  }
+  query.writeUInt16BE(type, offset + 1);
+  query.writeUInt16BE(1, offset + 3);
+  return query;
+}
+
 export async function handleDnsQuery(message, allowedNames, forward) {
   let query;
   try {
@@ -138,7 +158,18 @@ export async function handleDnsQuery(message, allowedNames, forward) {
     return { response: errorResponse(message, 3), denied: true };
   }
 
-  return { response: await forward(query.forwardMessage), denied: false };
+  const type = message.readUInt16BE(query.questionEnd - 4);
+  const queryClass = message.readUInt16BE(query.questionEnd - 2);
+  if (!ALLOWED_QUERY_TYPES.has(type) || queryClass !== 1) {
+    return { response: errorResponse(message, 4), denied: true };
+  }
+
+  const response = await forward(canonicalQuery(message, query, type));
+  // clientが送った大文字小文字へ戻す。長さは同じなので圧縮pointerは保たれる。
+  if (response.length >= query.questionEnd) {
+    message.copy(response, 12, 12, query.questionEnd);
+  }
+  return { response, denied: false };
 }
 
 function forwardUdp(message, resolver = '127.0.0.11') {

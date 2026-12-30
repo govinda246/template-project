@@ -813,7 +813,7 @@
             <span class="tag blue">名前解決担当</span>
             <h3>dns-filter</h3>
             <ul>
-              <li>許可された完全一致DNS名だけを転送</li>
+              <li>許可された完全一致DNS名のA・AAAA・HTTPSだけを、正規化して転送</li>
               <li>DNSレコード追加情報やトンネリング用の異常データを拒否</li>
               <li>読み取り専用で、全capability削除後にポート53だけ許可</li>
               <li>Docker内部DNSへの直接経路はdevcontainer側で遮断</li>
@@ -826,6 +826,7 @@
               <li>VS Codeの転送ポートからdevcontainerのViteへ中継</li>
               <li>外向き通信のホスト名を検査</li>
               <li>HTTPSの443番だけを許可</li>
+              <li>TLSのSNIが接続先と一致しない通信と、内部アドレスへの接続を拒否</li>
               <li>許可対象は <code>egress-allowlist.txt</code> で管理</li>
               <li>読み取り専用のコンテナとして動作</li>
             </ul>
@@ -931,17 +932,17 @@
           <article class="card">
             <h3>書き込みできる場所</h3>
             <p>
-              <code>src</code>などの通常作業フォルダーに加え、ローカルcommitへ必要な
-              <code>.git</code>のindex、object、ref、HEADです。
+              <code>src</code>、<code>test</code>、<code>tests</code>、<code>public</code>、<code>docs</code>、
+              <code>dist</code>、<code>tmp</code>、<code>coverage</code>だけです。
+              <code>.git</code>はcommit用の端末「Secure shell (git write)」を選んだときだけ書き込めます。
             </p>
           </article>
           <article class="card">
             <h3>読み取り専用の場所</h3>
             <p>
-              <code>.git/config</code>、<code>config.worktree</code>、<code>hooks</code>、
-              <code>modules</code>と、<code>.devcontainer</code>、<code>.github</code>、
-              <code>.vscode</code>、<code>scripts</code>、package/lockfile、
-              TypeScript・Vite・Vitest設定ファイル。
+              上記以外のプロジェクト全体です。通常は<code>.git</code>全体、git writeの端末でも
+              <code>config</code>、<code>config.worktree</code>、<code>hooks</code>、<code>info</code>、
+              <code>modules</code>は読み取り専用です。
             </p>
           </article>
           <article class="card">
@@ -1147,7 +1148,8 @@
                   外部通信を経由しないことまで確認し、コマンド名だけで安全と判断しない。
                   テスト、build、ワイルドカード、任意シェル実行は手動承認を維持する。
                   現行設定では <code>git --no-pager status --short</code> と
-                  external diff・textconvを無効にした差分の内容確認と書式確認だけを自動許可する。
+                  external diff・textconvを無効にした差分の内容確認と書式確認だけを
+                  <code>^…$</code>の正規表現で完全一致させて自動許可し、組み込みの許可ルールは無効にする。
                 </td>
                 <td>確認回数を減らし、読み取り専用の状態確認を速くできる</td>
                 <td>
@@ -1291,12 +1293,15 @@
               <tr>
                 <td>プロジェクト領域内のファイル破壊・改ざん</td>
                 <td>
-                  ゲーム開発のため<code>src</code>など多くのファイルが書き込み可能で、
-                  Gitのindex、object、ref、HEADもAgentと同じsandbox userから書き込み可能です。
+                  ゲーム開発のため<code>src</code>などは書き込み可能です。git writeの端末では
+                  Gitのindex、object、ref、HEADもAgentと同じsandbox userから書き込み可能で、
+                  <code>commondir</code>の作成は起動時のスキャナによる事後検知になります。
                   PATH上のGitラッパーは<code>add</code>/<code>commit</code>を拒否しますが、
                   絶対パスの<code>/usr/bin/git</code>を使うプロセスとは識別できません。
+                  <code>.devcontainer</code>はsandbox外のプロセスから書き換えられ、次回の起動時に
+                  ホスト上で実行され得るため、再ビルド前に差分を確認します。
                 </td>
-                <td>Git設定・hook・submodule metadataとガードレールは読み取り専用にできる</td>
+                <td>Git設定・hook・submodule metadataとガードレールは読み取り専用にできる。git writeの端末以外では<code>.git</code>全体も読み取り専用</td>
                 <td>Git差分、バックアップ、遠隔コピー、重要ファイルの権限分離、未コミット作業の回収手順</td>
               </tr>
               <tr>

@@ -118,6 +118,37 @@ test('rejects EDNS0 options and oversized UDP payloads', async () => {
   assert.throws(() => parseDnsQuery(tooLarge), /empty EDNS0/);
 });
 
+test('forwards only a canonical query so names and flags carry no data', async () => {
+  const allowed = parseAllowedDnsNames('api.github.com\n');
+  const query = dnsQuery('ApI.gItHuB.cOm');
+  query.writeUInt16BE(0x0170, 2);
+  let forwarded;
+
+  const result = await handleDnsQuery(query, allowed, async (message) => {
+    forwarded = message;
+    return Buffer.from(message);
+  });
+
+  assert.deepEqual(forwarded.subarray(12), dnsQuery('api.github.com').subarray(12));
+  assert.equal(forwarded.readUInt16BE(2), 0x0100);
+  assert.deepEqual(result.response.subarray(12), query.subarray(12));
+});
+
+test('rejects dotted labels and query types that are not needed for resolution', async () => {
+  const allowed = parseAllowedDnsNames('api.github.com\n');
+  const dotted = dnsQuery('apiXgithub.com');
+  dotted[16] = '.'.charCodeAt(0);
+  const txt = dnsQuery('api.github.com');
+  txt.writeUInt16BE(16, txt.length - 4);
+
+  for (const query of [dotted, txt]) {
+    const result = await handleDnsQuery(query, allowed, async () =>
+      assert.fail('rejected query reached upstream'),
+    );
+    assert.equal(result.denied, true);
+  }
+});
+
 test('parses a single conventional DNS question', () => {
   assert.equal(parseDnsQuery(dnsQuery('registry.npmjs.org')).name, 'registry.npmjs.org');
 });

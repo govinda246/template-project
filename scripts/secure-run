@@ -2,12 +2,13 @@
 set -euo pipefail
 
 if [[ $# -eq 0 ]]; then
-  echo "usage: secure-run [--offline] [--interactive] COMMAND [ARG...]" >&2
+  echo "usage: secure-run [--offline] [--interactive] [--git-write] COMMAND [ARG...]" >&2
   exit 64
 fi
 
 network_args=()
 interactive=false
+git_write=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --offline)
@@ -17,6 +18,11 @@ while [[ $# -gt 0 ]]; do
       ;;
     --interactive)
       interactive=true
+      shift
+      ;;
+    --git-write)
+      # commit用の明示指定。指定がなければ.gitは読み取り専用。
+      git_write=true
       shift
       ;;
     *)
@@ -50,6 +56,12 @@ if [[ -z "$project_root" ]]; then
   project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 fi
 project_root="$(cd -- "$project_root" && pwd -P)"
+case "$project_root" in
+  /|/home|/home/node|"${HOME:-/home/node}")
+    echo "secure-run: refusing to use '$project_root' as the project root" >&2
+    exit 73
+    ;;
+esac
 path_prefix=/opt/secure-template:/usr/local/share/npm-global/bin
 if [[ -d /usr/local/share/nvm/current/bin ]]; then
   path_prefix="/usr/local/share/nvm/current/bin:$path_prefix"
@@ -57,8 +69,33 @@ fi
 # HOMEを空にし、npm等が必要とするcacheだけを明示的な一時領域へbindする。
 home_dir="${TMPDIR:-/tmp}/secure-home-${UID}"
 cache_dir="$home_dir/.cache"
+if [[ -L "$home_dir" || -L "$cache_dir" ]]; then
+  echo "secure-run: $home_dir must not contain symlinks" >&2
+  exit 73
+fi
 mkdir -p "$home_dir" "$cache_dir"
+if [[ ! -O "$home_dir" ]]; then
+  echo "secure-run: $home_dir is owned by another user" >&2
+  exit 73
+fi
 
+# プロジェクトは原則読み取り専用。ここに列挙した場所だけを書き込み可能にする。
+writable_dirs=(src test tests public docs dist tmp coverage)
+# 一回限りの実行では依存関係を改変できないよう、toolの作業領域だけを開ける。
+if [[ "$interactive" == true ]]; then
+  writable_dirs+=(node_modules)
+else
+  writable_dirs+=(node_modules/.vite node_modules/.vite-temp)
+fi
+for path in "${writable_dirs[@]}" node_modules; do
+  # symlinkをbindすると、リンク先の保護領域が書き込み可能になる。
+  if [[ -L "$project_root/$path" ]]; then
+    echo "secure-run: writable path '$path' must not be a symlink" >&2
+    exit 73
+  fi
+done
+mkdir -p "$project_root/node_modules/.vite" "$project_root/node_modules/.vite-temp" \
+  "$project_root/dist" "$project_root/tmp"
 readonly_dirs=(
   /bin
   /etc
@@ -97,7 +134,7 @@ args+=(
   --tmpfs /home/node
   --dir /home/node/.cache
   --bind "$cache_dir" /home/node/.cache
-  --bind "$project_root" "$project_root"
+  --ro-bind "$project_root" "$project_root"
   --chdir "$project_root"
   --setenv HOME /home/node
   --setenv USER node
@@ -114,25 +151,9 @@ args+=(
   --setenv NO_PROXY localhost,127.0.0.1
 )
 
-readonly_project_paths=(
-  .devcontainer
-  .github
-  .vscode
-  scripts
-  .gitattributes
-  .gitignore
-  .gitmodules
-  package.json
-  package-lock.json
-  tsconfig.json
-  vite.config.ts
-  vitest.config.ts
-)
-for path in "${readonly_project_paths[@]}"; do
-  # Agentがガードレール、依存関係、実行設定を同じセッション内で変更しないよう再bindする。
-  source_path="$project_root/$path"
-  if [[ -e "$source_path" ]]; then
-    args+=(--ro-bind "$source_path" "$source_path")
+for path in "${writable_dirs[@]}"; do
+  if [[ -d "$project_root/$path" ]]; then
+    args+=(--bind "$project_root/$path" "$project_root/$path")
   fi
 done
 
@@ -151,7 +172,7 @@ if [[ -d "$git_dir" ]]; then
     echo "secure-run: .git/config must be a regular file" >&2
     exit 73
   fi
-  for path in config.worktree hooks modules; do
+  for path in config.worktree hooks info modules; do
     if [[ -L "$git_dir/$path" ]]; then
       echo "secure-run: .git/$path must not be a symlink" >&2
       exit 73
@@ -163,15 +184,20 @@ if [[ -d "$git_dir" ]]; then
       exit 73
     fi
   done
-  args+=(--bind "$git_dir" "$git_dir")
-  for path in config config.worktree hooks modules; do
-    source_path="$git_dir/$path"
-    if [[ -e "$source_path" ]]; then
-      args+=(--ro-bind "$source_path" "$source_path")
-    else
-      args+=(--tmpfs "$source_path" --remount-ro "$source_path")
-    fi
-  done
+  if [[ "$git_write" == true ]]; then
+    # .gitが書き込み可能な間は、commondir等を作成される余地が残る。
+    args+=(--bind "$git_dir" "$git_dir")
+    for path in config config.worktree hooks info modules; do
+      source_path="$git_dir/$path"
+      if [[ -e "$source_path" ]]; then
+        args+=(--ro-bind "$source_path" "$source_path")
+      else
+        args+=(--tmpfs "$source_path" --remount-ro "$source_path")
+      fi
+    done
+  else
+    args+=(--setenv GIT_OPTIONAL_LOCKS 0)
+  fi
 fi
 
 exec bwrap "${network_args[@]}" "${args[@]}" -- "$@"

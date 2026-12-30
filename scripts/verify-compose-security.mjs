@@ -93,6 +93,13 @@ assert.deepEqual(dnsFilter.cap_drop, ['ALL']);
 assert.deepEqual(dnsFilter.cap_add, ['NET_BIND_SERVICE']);
 assert.ok(dnsFilter.security_opt.includes('no-new-privileges:true'));
 assert.ok(dnsFilter.healthcheck.test.includes('--healthcheck'));
+// どのserviceも、資源とログを無制限に消費できないようにする。
+for (const [name, service] of Object.entries(config.services)) {
+  assert.ok(Number(service.mem_limit) > 0, `${name} requires mem_limit.`);
+  assert.ok(Number(service.pids_limit) > 0, `${name} requires pids_limit.`);
+  assert.ok(Number(service.cpus) > 0, `${name} requires cpus.`);
+  assert.ok(service.logging?.options?.['max-size'], `${name} requires log rotation.`);
+}
 assert.deepEqual(devcontainer.depends_on['dns-filter'], {
   condition: 'service_healthy',
   required: true,

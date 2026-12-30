@@ -33,6 +33,17 @@ elif [[ ${1:-} == "--online" ]]; then
   shift
 fi
 
+git_write=false
+interactive=false
+while [[ ${1:-} == "--git-write" || ${1:-} == "--interactive" ]]; do
+  if [[ $1 == "--git-write" ]]; then
+    git_write=true
+  else
+    interactive=true
+  fi
+  shift
+done
+
 if [[ $# -eq 0 ]]; then
   echo "local-secure-run: command is required" >&2
   exit 64
@@ -69,6 +80,22 @@ cp "$runner_root/git-policy.mjs" "$policy_dir/git-policy.mjs"
 chmod 0755 "$policy_dir/git"
 chmod 0644 "$policy_dir/git-policy.mjs"
 
+# プロジェクトは原則読み取り専用。ここに列挙した場所だけを書き込み可能にする。
+writable_dirs=(src test tests public docs dist tmp coverage)
+if [[ "$interactive" == true ]]; then
+  writable_dirs+=(node_modules)
+else
+  writable_dirs+=(node_modules/.vite node_modules/.vite-temp)
+fi
+for path in "${writable_dirs[@]}" node_modules; do
+  if [[ -L "$project_root/$path" ]]; then
+    echo "local-secure-run: writable path '$path' must not be a symlink" >&2
+    exit 73
+  fi
+done
+mkdir -p "$project_root/node_modules/.vite" "$project_root/node_modules/.vite-temp" \
+  "$project_root/dist" "$project_root/tmp"
+
 readonly_dirs=(
   /bin
   /etc
@@ -103,7 +130,7 @@ args+=(
   --tmpfs /home/local-sandbox
   --dir /home/local-sandbox/.cache
   --bind "$cache_dir" /home/local-sandbox/.cache
-  --bind "$project_root" /workspace
+  --ro-bind "$project_root" /workspace
   --chdir /workspace
   --setenv HOME /home/local-sandbox
   --setenv USER "$USER"
@@ -119,24 +146,9 @@ args+=(
   --ro-bind "$policy_dir/git-policy.mjs" /secure-template/git-policy.mjs
 )
 
-readonly_project_paths=(
-  .devcontainer
-  .github
-  .vscode
-  scripts
-  .gitattributes
-  .gitignore
-  .gitmodules
-  package.json
-  package-lock.json
-  tsconfig.json
-  vite.config.ts
-  vitest.config.ts
-)
-for path in "${readonly_project_paths[@]}"; do
-  source_path="$project_root/$path"
-  if [[ -e "$source_path" ]]; then
-    args+=(--ro-bind "$source_path" "/workspace/$path")
+for path in "${writable_dirs[@]}"; do
+  if [[ -d "$project_root/$path" ]]; then
+    args+=(--bind "$project_root/$path" "/workspace/$path")
   fi
 done
 
@@ -155,7 +167,7 @@ if [[ -d "$git_dir" ]]; then
     echo "local-secure-run: .git/config must be a regular file" >&2
     exit 73
   fi
-  for path in config.worktree hooks modules; do
+  for path in config.worktree hooks info modules; do
     if [[ -L "$git_dir/$path" ]]; then
       echo "local-secure-run: .git/$path must not be a symlink" >&2
       exit 73
@@ -167,15 +179,19 @@ if [[ -d "$git_dir" ]]; then
       exit 73
     fi
   done
-  args+=(--bind "$git_dir" /workspace/.git)
-  for path in config config.worktree hooks modules; do
-    source_path="$git_dir/$path"
-    if [[ -e "$source_path" ]]; then
-      args+=(--ro-bind "$source_path" "/workspace/.git/$path")
-    else
-      args+=(--tmpfs "/workspace/.git/$path" --remount-ro "/workspace/.git/$path")
-    fi
-  done
+  if [[ "$git_write" == true ]]; then
+    args+=(--bind "$git_dir" /workspace/.git)
+    for path in config config.worktree hooks info modules; do
+      source_path="$git_dir/$path"
+      if [[ -e "$source_path" ]]; then
+        args+=(--ro-bind "$source_path" "/workspace/.git/$path")
+      else
+        args+=(--tmpfs "/workspace/.git/$path" --remount-ro "/workspace/.git/$path")
+      fi
+    done
+  else
+    args+=(--setenv GIT_OPTIONAL_LOCKS 0)
+  fi
 fi
 
 exec bwrap "${network_args[@]}" "${args[@]}" -- "$@"

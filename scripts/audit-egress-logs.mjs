@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 export function parseEgressDeniedLogs(output) {
   const events = [];
   for (const line of output.split(/\r?\n/u)) {
-    const match = /egress-proxy: 403 denied CONNECT (\S+)/u.exec(line);
+    const match = /egress-proxy: 403 denied (?:CONNECT|TLS) (\S+)/u.exec(line);
     if (match) {
       events.push({ line, destination: match[1] });
     }

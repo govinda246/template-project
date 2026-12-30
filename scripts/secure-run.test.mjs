@@ -10,6 +10,8 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   prepareGitInvocation,
   sandboxGitEnvironment,
@@ -17,20 +19,6 @@ import {
 } from './git-policy.mjs';
 
 const projectRoot = new URL('../', import.meta.url);
-const PROTECTED_PROJECT_PATHS = [
-  '.devcontainer',
-  '.github',
-  '.vscode',
-  'scripts',
-  '.gitattributes',
-  '.gitignore',
-  '.gitmodules',
-  'package.json',
-  'package-lock.json',
-  'tsconfig.json',
-  'vite.config.ts',
-  'vitest.config.ts',
-];
 
 test('trusted runners do not add shared Agent executables to PATH', async () => {
   for (const relativePath of ['scripts/secure-run', 'scripts/local-secure-run.sh']) {
@@ -78,7 +66,7 @@ test('Dev Container trusts the workspace and only checks generated instructions'
 
   assert.match(
     dockerfile,
-    /git config --system --replace-all safe\.directory \/workspaces\/template-project/,
+    /git config --system --replace-all safe\.directory \/workspaces\/[a-z0-9-]+\s/u,
   );
   assert.match(
     devcontainer.postCreateCommand,
@@ -90,45 +78,120 @@ test('Dev Container trusts the workspace and only checks generated instructions'
   );
 });
 
-test('Git metadata is writable while configuration and hooks stay protected', async () => {
-  for (const relativePath of [
-    'scripts/secure-run',
-    'scripts/local-secure-run.sh',
-  ]) {
-    const source = await readFile(new URL(relativePath, projectRoot), 'utf8');
-    assert.match(source, /--bind "\$git_dir"/u);
-    assert.match(source, /config config\.worktree hooks modules/u);
-    assert.match(source, /--tmpfs/u);
-    assert.match(source, /--remount-ro/u);
-    assert.match(source, /-L "\$git_dir"/u);
-    assert.match(source, /commondir/u);
-    assert.match(source, /objects\/info\/alternates/u);
-    assert.doesNotMatch(
-      source,
-      /for path in [^\n]*\/\.git(?:\/|["'\s])|--ro-bind "\$git_dir" "\$git_dir"/u,
-    );
-    assert.match(source, /linked worktrees with a \.git file are not supported/u);
-  }
-});
-
-test('trusted runners protect executable and package configuration inputs', async () => {
-  for (const relativePath of [
-    'scripts/secure-run',
-    'scripts/local-secure-run.sh',
-  ]) {
-    const source = await readFile(new URL(relativePath, projectRoot), 'utf8');
-    for (const protectedPath of PROTECTED_PROJECT_PATHS) {
-      assert.match(
-        source,
-        new RegExp(
-          `(?:^|\\s)${protectedPath.replaceAll('.', '\\.')}(?:\\s|$)`,
-          'u',
-        ),
-        `${relativePath} must protect ${protectedPath}`,
-      );
+// bwrapを引数を出力する偽物へ置き換え、最後に適用されるmountから書き込み可否を求める。
+async function mountPolicy(runner, flags, prepare) {
+  const fixture = await mkdtemp(path.join(os.tmpdir(), 'runner-'));
+  try {
+    const project = path.join(fixture, 'project');
+    const bin = path.join(fixture, 'bin');
+    await mkdir(path.join(project, '.git'), { recursive: true });
+    await mkdir(path.join(project, 'src'));
+    await mkdir(path.join(project, 'scripts'));
+    await mkdir(bin);
+    await writeFile(path.join(project, '.git/config'), '[core]\n');
+    for (const [name, body] of [
+      ['bwrap', "printf '%s\\0' \"$@\""],
+      ['node', 'echo v26.0.0'],
+      ['npm', 'echo 11.0.0'],
+    ]) {
+      await writeFile(path.join(bin, name), `#!/usr/bin/env bash\n${body}\n`, {
+        mode: 0o755,
+      });
     }
+    await prepare?.(project);
+
+    const local = runner.endsWith('local-secure-run.sh');
+    const result = spawnSync(
+      'bash',
+      [
+        fileURLToPath(new URL(runner, projectRoot)),
+        ...(local ? ['--project-path', project] : []),
+        '--offline',
+        ...flags,
+        'true',
+      ],
+      {
+        encoding: 'utf8',
+        env: {
+          PATH: `${bin}:/usr/bin:/bin`,
+          HOME: '/nonexistent',
+          USER: 'node',
+          TMPDIR: fixture,
+          SECURE_PROJECT_ROOT: project,
+        },
+      },
+    );
+
+    const mounts = [];
+    const tokens = result.stdout.split('\0');
+    for (let index = 0; index < tokens.length; index += 1) {
+      if (tokens[index] === '--bind' || tokens[index] === '--ro-bind') {
+        mounts.push([tokens[index + 2], tokens[index] === '--bind']);
+      } else if (tokens[index] === '--remount-ro') {
+        mounts.push([tokens[index + 1], false]);
+      }
+    }
+    const root = local ? '/workspace' : project;
+    return {
+      status: result.status,
+      stderr: result.stderr,
+      writable(relativePath) {
+        const target = path.join(root, relativePath);
+        return mounts.findLast(
+          ([mount]) => target === mount || target.startsWith(`${mount}/`),
+        )?.[1] ?? false;
+      },
+    };
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
   }
-});
+}
+
+for (const runner of ['scripts/secure-run', 'scripts/local-secure-run.sh']) {
+  test(`${runner} denies writes outside the explicit writable areas`, async () => {
+    const policy = await mountPolicy(runner, []);
+    assert.equal(policy.status, 0, policy.stderr);
+    for (const allowed of ['src/main.ts', 'dist/a.js', 'node_modules/.vite/x']) {
+      assert.equal(policy.writable(allowed), true, allowed);
+    }
+    for (const denied of [
+      'scripts/secure-run',
+      'package.json',
+      'vite.config.js',
+      '.npmrc',
+      'AGENTS.md',
+      'node_modules/vite/index.js',
+      '.git/index',
+      '.git/commondir',
+    ]) {
+      assert.equal(policy.writable(denied), false, denied);
+    }
+  });
+
+  test(`${runner} opens dependencies and Git state only on request`, async () => {
+    const policy = await mountPolicy(runner, ['--interactive', '--git-write']);
+    assert.equal(policy.status, 0, policy.stderr);
+    assert.equal(policy.writable('node_modules/vite/index.js'), true);
+    assert.equal(policy.writable('.git/index'), true);
+    for (const denied of [
+      '.git/config',
+      '.git/config.worktree',
+      '.git/hooks/pre-commit',
+      '.git/info/attributes',
+      '.git/modules/x',
+    ]) {
+      assert.equal(policy.writable(denied), false, denied);
+    }
+  });
+
+  test(`${runner} refuses a writable area that is a symlink`, async () => {
+    const policy = await mountPolicy(runner, [], (project) =>
+      symlink('scripts', path.join(project, 'docs')),
+    );
+    assert.equal(policy.status, 73);
+    assert.match(policy.stderr, /must not be a symlink/u);
+  });
+}
 
 test('Dev Container does not auto-approve mutating Git operations', async () => {
   const devcontainer = JSON.parse(
@@ -209,6 +272,7 @@ test('Git policy removes untrusted environment and fixes commit identity', () =>
     GIT_CONFIG_VALUE_0: '/tmp/hooks',
     GIT_AUTHOR_NAME: 'Untrusted',
     SSH_AUTH_SOCK: '/tmp/agent.sock',
+    SECURE_PROJECT_ROOT: '/workspaces/example',
   });
 
   assert.equal(environment.GIT_AUTHOR_NAME, 'Copilot Agent (Sandbox)');
@@ -222,11 +286,12 @@ test('Git policy removes untrusted environment and fixes commit identity', () =>
   assert.equal(environment.GIT_CONFIG_SYSTEM, '/dev/null');
   assert.equal(environment.GIT_CONFIG_GLOBAL, '/dev/null');
   assert.equal(environment.GIT_ATTR_NOSYSTEM, '1');
-  assert.equal(environment.GIT_CONFIG_COUNT, '4');
+  assert.equal(environment.GIT_CONFIG_COUNT, '5');
   assert.equal(environment.GIT_CONFIG_VALUE_0, '/dev/null');
   assert.equal(environment.GIT_CONFIG_VALUE_1, 'false');
   assert.equal(environment.GIT_CONFIG_VALUE_2, 'false');
-  assert.equal(environment.GIT_CONFIG_VALUE_3, '*');
+  assert.equal(environment.GIT_CONFIG_VALUE_3, '/workspaces/example');
+  assert.equal(environment.GIT_CONFIG_VALUE_4, 'explicit');
   assert.equal(environment.SSH_AUTH_SOCK, undefined);
 });
 

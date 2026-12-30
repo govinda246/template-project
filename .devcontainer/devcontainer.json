@@ -12,6 +12,14 @@
     "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .devcontainer/initialize-docker.ps1"
   },
   "postCreateCommand": "node scripts/verify-shared-agent.mjs --pre-checkout && git submodule update --init --recursive && git -C .github/shared config core.filemode false && git -C .github/shared config core.autocrlf true && node scripts/verify-shared-agent.mjs && node scripts/sync-shared-agent.mjs --check",
+  // 起動のたびに、改ざんや抜け道になるファイルがないかをroot所有のスキャナで確認する。
+  "postStartCommand": "node /opt/secure-template/verify-workspace-integrity.mjs /workspaces/template-project",
+  // ホストから転送されるSSH agentとaskpassをコンテナ内のプロセスへ渡さない。
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": null,
+    "SSH_ASKPASS": null,
+    "GIT_ASKPASS": null
+  },
   "forwardPorts": ["egress-proxy:3000"],
   "customizations": {
     "vscode": {
@@ -35,22 +43,44 @@
           ".github/shared/skills": true
         },
         "chat.tools.global.autoApprove": false,
+        // VS Codeは「一致なしは許可、後の一致が優先」で判定する。先頭の全拒否と末尾の再拒否を崩さない。
         "chat.tools.edits.autoApprove": {
-          "src/**": true,
-          "test/**": true,
-          "tests/**": true,
-          "public/**": true,
-          "docs/**": true
+          "**/*": false,
+          "**/src/**": true,
+          "**/test/**": true,
+          "**/tests/**": true,
+          "**/public/**": true,
+          "**/docs/**": true,
+          "**/{.git,.github,.devcontainer,.vscode,scripts,node_modules,dist}/**": false,
+          "**/{package.json,package-lock.json,jsconfig.json,AGENTS.md,CLAUDE.md,GEMINI.md,SKILL.md}": false,
+          "**/tsconfig*.json": false,
+          "**/*.config.{js,cjs,mjs,ts,cts,mts,json}": false,
+          "**/*.code-workspace": false,
+          "**/.*": false,
+          "**/.*/**": false
         },
         "chat.tools.eligibleForAutoApproval": {
           "runInTerminal": true,
           "sendToTerminal": false
         },
         "chat.tools.terminal.enableAutoApprove": true,
+        // 組み込みのls/cat/sed/git log等の許可を無効にし、下の完全一致だけを残す。
+        "chat.tools.terminal.ignoreDefaultAutoApproveRules": true,
+        "chat.tools.terminal.autoApproveWorkspaceNpmScripts": false,
+        // 文字列キーは前方一致になるため、^と$で固定した正規表現を使う。
         "chat.tools.terminal.autoApprove": {
-          "git --no-pager status --short": true,
-          "git --no-pager diff --no-ext-diff --no-textconv": true,
-          "git --no-pager diff --no-ext-diff --no-textconv --check": true
+          "/^git --no-pager status --short$/": {
+            "approve": true,
+            "matchCommandLine": true
+          },
+          "/^git --no-pager diff --no-ext-diff --no-textconv$/": {
+            "approve": true,
+            "matchCommandLine": true
+          },
+          "/^git --no-pager diff --no-ext-diff --no-textconv --check$/": {
+            "approve": true,
+            "matchCommandLine": true
+          }
         },
         "chat.tools.urls.autoApprove": {},
         "chat.agent.sandbox.enabled": "on",
@@ -81,9 +111,27 @@
         "chat.agent.sandbox.credentials.authenticategit": false,
         "chat.agent.sandbox.credentials.authenticategh": false,
         "chat.agent.sandbox.allowUnsandboxedCommands": false,
+        "chat.agent.sandbox.retryWithAllowNetworkRequests": false,
         "chat.agent.sandbox.mcpServers": true,
         "chat.agent.sandbox.lspServers": true,
+        // Agentの端末からはガードレール本体を書き換えられない。変更は承認付きの編集で行う。
+        "chat.agent.sandbox.fileSystem.linux": {
+          "denyWrite": [
+            "/workspaces/template-project/.devcontainer",
+            "/workspaces/template-project/.github",
+            "/workspaces/template-project/.vscode",
+            "/workspaces/template-project/scripts"
+          ]
+        },
         "chat.sessionSync.enabled": false,
+        // 植え込まれた入れ子リポジトリを自動で開かず、コンテナ内からgit認証も利用させない。
+        "git.autoRepositoryDetection": false,
+        "git.openRepositoryInParentFolders": "never",
+        "git.terminalAuthentication": false,
+        "git.useIntegratedAskPass": false,
+        "github.gitAuthentication": false,
+        "task.allowAutomaticTasks": "off",
+        "extensions.autoUpdate": false,
         // workspace内scriptではなく、イメージ生成時にroot所有で配置した信頼済み入口を使う。
         "terminal.integrated.defaultProfile.linux": "Secure shell",
         "terminal.integrated.profiles.linux": {
@@ -93,6 +141,16 @@
               "--noprofile",
               "--norc",
               "/opt/secure-template/secure-shell"
+            ]
+          },
+          // 人がcommitするときだけ選ぶ。既定のシェルとAgentの端末では.gitを書き換えられない。
+          "Secure shell (git write)": {
+            "path": "/bin/bash",
+            "args": [
+              "--noprofile",
+              "--norc",
+              "/opt/secure-template/secure-shell",
+              "--git-write"
             ]
           }
         },

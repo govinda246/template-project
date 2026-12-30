@@ -14,6 +14,19 @@
         "-ProjectPath",
         "${workspaceFolder}"
       ]
+    },
+    "Secure local sandbox (git write)": {
+      "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${env:LOCALAPPDATA}\\SecureTemplate\\local-secure-shell.ps1",
+        "-ProjectPath",
+        "${workspaceFolder}",
+        "-GitWrite"
+      ]
     }
   },
   "chat.defaultConfiguration": {
@@ -21,22 +34,42 @@
     "approvals": "manual"
   },
   "chat.tools.global.autoApprove": false,
+  // VS Codeは「一致なしは許可、後の一致が優先」で判定する。先頭の全拒否と末尾の再拒否を崩さない。
   "chat.tools.edits.autoApprove": {
-    "src/**": true,
-    "test/**": true,
-    "tests/**": true,
-    "public/**": true,
-    "docs/**": true
+    "**/*": false,
+    "**/src/**": true,
+    "**/test/**": true,
+    "**/tests/**": true,
+    "**/public/**": true,
+    "**/docs/**": true,
+    "**/{.git,.github,.devcontainer,.vscode,scripts,node_modules,dist}/**": false,
+    "**/{package.json,package-lock.json,jsconfig.json,AGENTS.md,CLAUDE.md,GEMINI.md,SKILL.md}": false,
+    "**/tsconfig*.json": false,
+    "**/*.config.{js,cjs,mjs,ts,cts,mts,json}": false,
+    "**/*.code-workspace": false,
+    "**/.*": false,
+    "**/.*/**": false
   },
   "chat.tools.eligibleForAutoApproval": {
     "runInTerminal": true,
     "sendToTerminal": false
   },
   "chat.tools.terminal.enableAutoApprove": true,
+  "chat.tools.terminal.ignoreDefaultAutoApproveRules": true,
+  "chat.tools.terminal.autoApproveWorkspaceNpmScripts": false,
   "chat.tools.terminal.autoApprove": {
-    "git --no-pager status --short": true,
-    "git --no-pager diff --no-ext-diff --no-textconv": true,
-    "git --no-pager diff --no-ext-diff --no-textconv --check": true
+    "/^git --no-pager status --short$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^git --no-pager diff --no-ext-diff --no-textconv$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^git --no-pager diff --no-ext-diff --no-textconv --check$/": {
+      "approve": true,
+      "matchCommandLine": true
+    }
   },
   "chat.tools.urls.autoApprove": {},
   "chat.agent.sandbox.network.allowNetwork": true,
@@ -66,9 +99,13 @@
   "chat.agent.sandbox.credentials.authenticategit": false,
   "chat.agent.sandbox.credentials.authenticategh": false,
   "chat.agent.sandbox.allowUnsandboxedCommands": false,
+  "chat.agent.sandbox.retryWithAllowNetworkRequests": false,
   "chat.agent.sandbox.mcpServers": true,
   "chat.agent.sandbox.lspServers": true,
   "chat.sessionSync.enabled": false,
+  "git.autoRepositoryDetection": false,
+  "git.openRepositoryInParentFolders": "never",
+  "task.allowAutomaticTasks": "off",
   "chat.agentFilesLocations": {
     ".github/agents": true,
     ".github/shared/agents": true

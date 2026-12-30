@@ -38,7 +38,10 @@ expect_failure "$secure_run" --offline node -e \
 expect_failure "$secure_run" --offline sh -c 'echo x > /root/forbidden'
 expect_failure "$secure_run" --offline test -e /home/node/.vscode-server
 expect_failure "$secure_run" --offline test -e /var/run/docker.sock
-expect_success "$secure_run" --offline test -w "$project_root/.git"
+expect_success "$secure_run" --offline test -e "$project_root/.git"
+expect_failure "$secure_run" --offline test -w "$project_root/.git"
+expect_failure "$secure_run" --offline test -w "$project_root"
+expect_failure "$secure_run" --offline test -w "$project_root/node_modules"
 for protected_path in \
   .devcontainer .github .vscode scripts .gitattributes .gitignore .gitmodules \
   package.json package-lock.json tsconfig.json vite.config.ts vitest.config.ts
@@ -75,25 +78,43 @@ cleanup_git_fixture() {
 trap cleanup_git_fixture EXIT
 "$real_git" init -q "$git_fixture"
 printf 'sandbox commit\n' > "$git_fixture/sample.txt"
+mkdir "$git_fixture/src"
 
 fixture_run() {
   SECURE_PROJECT_ROOT="$git_fixture" "$secure_run" --offline "$@"
 }
 
+fixture_write_run() {
+  SECURE_PROJECT_ROOT="$git_fixture" "$secure_run" --offline --git-write "$@"
+}
+
+# 設定の上書き・乗っ取りに使えるファイルは、作成そのものができない。
+for trap_file in vite.config.js vitest.config.mjs eslint.config.js .npmrc .env AGENTS.md; do
+  expect_failure fixture_run sh -c 'echo x > "$SECURE_PROJECT_ROOT/$1"' sh "$trap_file"
+done
+expect_success fixture_run sh -c 'echo x > "$SECURE_PROJECT_ROOT/src/allowed.ts"'
 expect_failure fixture_run sh -c \
-  'echo x >> "$SECURE_PROJECT_ROOT/.git/config"'
-expect_failure fixture_run sh -c \
-  'echo x > "$SECURE_PROJECT_ROOT/.git/hooks/agent-write-test"'
-expect_failure fixture_run sh -c \
-  'echo x > "$SECURE_PROJECT_ROOT/.git/modules/agent-write-test"'
-expect_failure fixture_run sh -c \
-  'echo x > "$SECURE_PROJECT_ROOT/.git/config.worktree/agent-write-test"'
-expect_failure fixture_run sh -c \
-  'echo x > "$SECURE_PROJECT_ROOT/.git/hooks/agent-hook"'
-expect_failure fixture_run git add sample.txt .gitattributes
+  'echo ../src > "$SECURE_PROJECT_ROOT/.git/commondir"'
+
+for git_path in config hooks/agent-write-test modules/agent-write-test \
+  info/agent-write-test config.worktree/agent-write-test
+do
+  expect_failure fixture_write_run sh -c \
+    'echo x >> "$SECURE_PROJECT_ROOT/.git/$1"' sh "$git_path"
+done
+expect_failure fixture_run git add sample.txt
 expect_failure fixture_run git commit -m 'agent commit must fail'
-expect_success fixture_run test -w "$git_fixture/.git"
-expect_success fixture_run test -w "$git_fixture/.git/objects"
+expect_failure fixture_run test -w "$git_fixture/.git/objects"
+expect_success fixture_write_run test -w "$git_fixture/.git"
+expect_success fixture_write_run test -w "$git_fixture/.git/objects"
+
+# 対話シェルのnpm ciは、bind mountされたnode_modulesの中身を入れ替えられる必要がある。
+printf '{"name":"fixture","version":"1.0.0"}\n' > "$git_fixture/package.json"
+printf '{"name":"fixture","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"fixture","version":"1.0.0"}}}\n' \
+  > "$git_fixture/package-lock.json"
+mkdir -p "$git_fixture/node_modules/stale"
+expect_success fixture_run --interactive npm ci --offline --ignore-scripts
+expect_failure test -e "$git_fixture/node_modules/stale"
 
 parent_uts="$(stat -Lc %i /proc/self/ns/uts)"
 parent_mnt="$(stat -Lc %i /proc/self/ns/mnt)"

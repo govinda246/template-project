@@ -251,6 +251,30 @@ async function verifyAgentHarness(sharedRoot) {
   }
 }
 
+// indexの状態に依存せず、固定commitのblobと作業treeの内容を直接照合する。
+function verifyContentMatchesCommit(sharedRoot, commit, files) {
+  const expected = new Map(
+    git(sharedRoot, ['ls-tree', '-r', '-z', '--full-tree', commit])
+      .split('\0')
+      .filter(Boolean)
+      .map((entry) => {
+        const [metadata, name] = entry.split('\t');
+        return [name, metadata.split(' ')[2]];
+      }),
+  );
+  const names = files.map((file) =>
+    path.relative(sharedRoot, file).split(path.sep).join('/'),
+  );
+  const actual = git(sharedRoot, ['hash-object', '--', ...names]).split('\n');
+  const changed = names.filter((name, index) => expected.get(name) !== actual[index]);
+  const missing = [...expected.keys()].filter((name) => !names.includes(name));
+  if (changed.length > 0 || missing.length > 0) {
+    throw new Error(
+      `Shared Agent content differs from the pinned commit: ${[...changed, ...missing].join(', ')}.`,
+    );
+  }
+}
+
 export async function verifyCheckedOutContract(root, policy = {}) {
   const sharedRoot = path.join(root, SUBMODULE_PATH);
   const actualCommit = git(root, ['rev-parse', 'HEAD'], sharedRoot);
@@ -285,7 +309,8 @@ export async function verifyCheckedOutContract(root, policy = {}) {
 
   const trustFileMode = fileModeIsTrusted(sharedRoot);
   const indexedModes = indexedFileModes(sharedRoot);
-  for (const file of await walkFiles(sharedRoot)) {
+  const files = await walkFiles(sharedRoot);
+  for (const file of files) {
     const relativePath = path.relative(sharedRoot, file);
     const stats = await lstat(file);
     const indexedMode = indexedModes.get(relativePath.split(path.sep).join('/'));
@@ -319,6 +344,7 @@ export async function verifyCheckedOutContract(root, policy = {}) {
       }
     }
   }
+  verifyContentMatchesCommit(sharedRoot, approvedCommit, files);
 }
 
 export async function verifySharedAgent(root, { preCheckout = false } = {}) {

@@ -20,10 +20,14 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         # タグではなくcommit SHA固定でAction内容の追従変更を防ぐ。
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 後続で実行するworkspaceのコードへtokenを残さない。
+          persist-credentials: false
       - name: Verify shared Agent pin before checkout
         run: node scripts/verify-shared-agent.mjs --pre-checkout
       - name: Checkout pinned shared Agent
@@ -32,6 +36,8 @@ jobs:
           node scripts/verify-shared-agent.mjs
       - name: Synchronize shared Agent files
         run: node scripts/sync-shared-agent.mjs --check
+      - name: Verify workspace integrity
+        run: node scripts/verify-workspace-integrity.mjs
       - name: Install dependencies without lifecycle scripts
         # 取得パッケージのinstall scriptは先に実行せず、lockfileから導入する。
         run: npm ci --ignore-scripts

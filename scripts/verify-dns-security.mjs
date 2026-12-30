@@ -26,8 +26,9 @@ try {
     '--user',
     'node',
     'devcontainer',
-    'node',
-    '/workspaces/template-project/.devcontainer/dns-integration-probe.mjs',
+    'sh',
+    '-c',
+    'exec node "$SECURE_PROJECT_ROOT/.devcontainer/dns-integration-probe.mjs"',
   ]);
 } finally {
   const down = spawnSync('docker', [...compose, 'down', '--remove-orphans'], {

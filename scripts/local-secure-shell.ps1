@@ -1,9 +1,14 @@
 param(
   [Parameter(Mandatory = $true)]
-  [string]$ProjectPath
+  [string]$ProjectPath,
+  [switch]$GitWrite
 )
 
 $ErrorActionPreference = "Stop"
 $runner = Join-Path $PSScriptRoot "local-secure-run.ps1"
-& powershell.exe -NoProfile -File $runner --project-path $ProjectPath "--offline" "/bin/bash" "--noprofile" "--norc"
+$modeArgs = @("--offline", "--interactive")
+if ($GitWrite) {
+  $modeArgs += "--git-write"
+}
+& powershell.exe -NoProfile -File $runner --project-path $ProjectPath @modeArgs "/bin/bash" "--noprofile" "--norc"
 exit $LASTEXITCODE

@@ -76,6 +76,7 @@ RUN apt-get update \
     && eslint --version \
     && pnpm --version \
     && git config --system --replace-all safe.directory /workspaces/template-project \
+    && git config --system safe.bareRepository explicit \
     && git config --system core.filemode false \
     && mkdir -p \
         /home/node/.copilot/session-state \
@@ -101,6 +102,7 @@ COPY --chown=root:root --chmod=0755 \
     /opt/secure-template/git
 COPY --chown=root:root --chmod=0644 \
     scripts/git-policy.mjs \
+    scripts/verify-workspace-integrity.mjs \
     /opt/secure-template/
 
 RUN chown -R root:root /opt/secure-template \
@@ -109,7 +111,8 @@ RUN chown -R root:root /opt/secure-template \
         /opt/secure-template/dns-filter.mjs \
         /opt/secure-template/egress-proxy.mjs \
         /opt/secure-template/egress-allowlist.txt \
-        /opt/secure-template/git-policy.mjs
+        /opt/secure-template/git-policy.mjs \
+        /opt/secure-template/verify-workspace-integrity.mjs
 
 # 直接接続ではなく、sandbox内のallowlist付きproxyを経由させる既定値。
 ENV HTTP_PROXY=http://egress-proxy:3128
@@ -117,5 +120,13 @@ ENV HTTPS_PROXY=http://egress-proxy:3128
 ENV ALL_PROXY=http://egress-proxy:3128
 ENV NO_PROXY=localhost,127.0.0.1
 ENV SECURE_PROJECT_ROOT=/workspaces/template-project
+
+# 環境変数の設定はrepository・global設定より優先される。
+# fsmonitorによる任意コマンド実行と、ホストから転送されるcredential helperを無効化する。
+ENV GIT_CONFIG_COUNT=2
+ENV GIT_CONFIG_KEY_0=core.fsmonitor
+ENV GIT_CONFIG_VALUE_0=false
+ENV GIT_CONFIG_KEY_1=credential.helper
+ENV GIT_CONFIG_VALUE_1=""
 
 USER node

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  isCommandAutoApproved,
+  isEditAutoApproved,
+  parseJsonc,
   verifyCommonSettings,
   verifyEffectiveSettings,
   verifyWorkspaceSettings,
@@ -8,87 +11,15 @@ import {
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repositoryRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const repositoryDevcontainer = await parseJsonc(
+  path.join(repositoryRoot, '.devcontainer/devcontainer.json'),
+);
 
 function remoteSettings() {
-  return {
-    customizations: {
-      vscode: {
-        settings: {
-          'chat.defaultConfiguration': {
-            mode: 'interactive',
-            approvals: 'manual',
-          },
-          'chat.tools.global.autoApprove': false,
-          'chat.tools.edits.autoApprove': {
-            'src/**': true,
-            'test/**': true,
-            'tests/**': true,
-            'public/**': true,
-            'docs/**': true,
-          },
-          'chat.tools.eligibleForAutoApproval': {
-            runInTerminal: true,
-            sendToTerminal: false,
-          },
-          'chat.tools.terminal.enableAutoApprove': true,
-          'chat.tools.terminal.autoApprove': {
-            'git --no-pager status --short': true,
-            'git --no-pager diff --no-ext-diff --no-textconv': true,
-            'git --no-pager diff --no-ext-diff --no-textconv --check': true,
-          },
-          'chat.tools.urls.autoApprove': {},
-          'chat.agent.sandbox.enabled': 'on',
-          'chat.agent.sandbox.network.allowNetwork': true,
-          'chat.agent.sandbox.network.allowedDomains': [
-            'registry.npmjs.org',
-            'github.com',
-            'api.github.com',
-            'objects.githubusercontent.com',
-            'codeload.github.com',
-            'raw.githubusercontent.com',
-            'marketplace.visualstudio.com',
-            'main.vscode-cdn.net',
-            'github.gallerycdn.vsassets.io',
-            'dbaeumer.gallerycdn.vsassets.io',
-            'esbenp.gallerycdn.vsassets.io',
-            'dbaeumer.gallery.vsassets.io',
-            'esbenp.gallery.vsassets.io',
-            'ms-ceintl.gallerycdn.vsassets.io',
-            'ms-ceintl.gallery.vsassets.io',
-            'api.individual.githubcopilot.com',
-            'api.githubcopilot.com',
-            'copilot-proxy.githubusercontent.com',
-          ],
-          'chat.agent.sandbox.network.allowLocalNetwork': false,
-          'chat.agent.sandbox.fileSystem.allowDevToolAccess': false,
-          'chat.agent.sandbox.credentials.authenticategit': false,
-          'chat.agent.sandbox.credentials.authenticategh': false,
-          'chat.agent.sandbox.allowUnsandboxedCommands': false,
-          'chat.agent.sandbox.mcpServers': true,
-          'chat.agent.sandbox.lspServers': true,
-          'chat.agentFilesLocations': {
-            '.github/agents': true,
-            '.github/shared/agents': true,
-          },
-          'chat.agentSkillsLocations': {
-            '.github/shared/skills': true,
-          },
-          'chat.sessionSync.enabled': false,
-          'terminal.integrated.defaultProfile.linux': 'Secure shell',
-          'terminal.integrated.profiles.linux': {
-            'Secure shell': {
-              path: '/bin/bash',
-              args: [
-                '--noprofile',
-                '--norc',
-                '/opt/secure-template/secure-shell',
-              ],
-            },
-          },
-        },
-      },
-    },
-  };
+  return structuredClone(repositoryDevcontainer);
 }
 
 test('accepts secure effective Dev Container settings', () => {
@@ -194,6 +125,27 @@ test('rejects workspace overrides that weaken approval, network, or edit boundar
         ],
       }),
     /allowedDomains/,
+  );
+});
+
+test('rejects edit approval lists that silently approve guardrail files', () => {
+  // 以前の許可リストは先頭の全拒否がなく、一致しないscripts/なども自動承認された。
+  const previous = { 'src/**': true, 'docs/**': true };
+  assert.equal(isEditAutoApproved(previous, 'scripts/secure-run'), true);
+  assert.throws(
+    () =>
+      verifyEffectiveSettings(remoteSettings(), {
+        'chat.tools.edits.autoApprove': previous,
+      }),
+    /edits\.autoApprove/,
+  );
+});
+
+test('treats plain terminal rules as prefix matches', () => {
+  const rules = { 'git --no-pager diff': true };
+  assert.equal(
+    isCommandAutoApproved(rules, 'git --no-pager diff --output=src/x'),
+    true,
   );
 });
 
