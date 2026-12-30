@@ -56,5 +56,5 @@ test('Dev Container installs the complete patched dependency tree', () => {
   assert.match(dockerfile, /pnpm --version/);
   assert.match(dockerfile, /readlink -f "\$\(command -v npm\)"/);
   assert.match(dockerfile, /version": "7\.1\.0"/);
-  assert.match(dockerfile, /7\.5\.23\|8\.0\.2/);
+  assert.match(dockerfile, /7\\\.5\\\.23\|8\\\.0\\\.2/);
 });
